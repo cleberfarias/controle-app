@@ -4,6 +4,7 @@ export interface ContaFixa {
   valor: number;
   tipo: 'fixa' | 'variavel';
   venc: string;
+  mesInicio?: string;
   pagoMes: Record<string, boolean>;
 }
 

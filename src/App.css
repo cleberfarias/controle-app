@@ -498,6 +498,16 @@ tr:last-child td {
   text-decoration: line-through;
 }
 
+.row-future {
+  opacity: 0.6;
+}
+
+.row-future td:first-child::after {
+  content: ' (futura)';
+  font-size: 0.75em;
+  color: var(--accent-blue);
+}
+
 tfoot td {
   font-weight: 500;
   background: rgba(255,255,255,0.02);

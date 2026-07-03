@@ -105,6 +105,10 @@ export function isPago(item: ContaFixa | Parcelada, mes: string): boolean {
   return !!item.pagoMes[mes];
 }
 
+export function isFixaAtiva(fixa: ContaFixa, mes: string): boolean {
+  return !fixa.mesInicio || fixa.mesInicio <= mes;
+}
+
 export function isRecebido(item: Recebivel, mes: string): boolean {
   return !!item.recebidoMes[mes];
 }
@@ -209,7 +213,7 @@ export function useFinanceData() {
   const addFixa = useCallback(() => {
     setState(prev => ({
       ...prev,
-      fixas: [...prev.fixas, { id: Date.now(), nome: '', valor: 0, tipo: 'fixa', venc: '', pagoMes: {} }],
+      fixas: [...prev.fixas, { id: Date.now(), nome: '', valor: 0, tipo: 'fixa', venc: '', mesInicio: '', pagoMes: {} }],
     }));
   }, []);
 
@@ -328,7 +332,7 @@ export function useFinanceData() {
 
   const entrada = state.salario + state.beneficio + state.comissao;
   const invest = state.investimento;
-  const totFix = state.fixas.reduce((s, c) => s + c.valor, 0);
+  const totFix = state.fixas.filter(c => isFixaAtiva(c, mes)).reduce((s, c) => s + c.valor, 0);
   const totParc = state.parcs.reduce((s, c) => s + meuValParc(c), 0);
   const totGast = totFix + totParc;
   const passar = entrada - totGast - invest;

@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, X, ListChecks } from 'lucide-react';
 import { GlassCard } from './GlassCard';
 import { ContaFixa } from '../types';
-import { fmt, isPago } from '../hooks/useFinanceData';
+import { fmt, isPago, isFixaAtiva } from '../hooks/useFinanceData';
 
 interface Props {
   fixas: ContaFixa[];
@@ -15,7 +15,7 @@ interface Props {
 }
 
 export const ContasFixas: React.FC<Props> = ({ fixas, mes, addFixa, removeFixa, updateFixa, toggleFixaPago }) => {
-  const total = fixas.reduce((s, c) => s + c.valor, 0);
+  const total = fixas.filter(c => isFixaAtiva(c, mes)).reduce((s, c) => s + c.valor, 0);
   const pm = (v: string) => parseFloat(v.replace(',', '.')) || 0;
 
   return (
@@ -56,6 +56,7 @@ export const ContasFixas: React.FC<Props> = ({ fixas, mes, addFixa, removeFixa, 
                 <th>Valor (R$)</th>
                 <th>Tipo</th>
                 <th>Vencimento</th>
+                <th>Inicio</th>
                 <th>Pago?</th>
                 <th></th>
               </tr>
@@ -64,6 +65,7 @@ export const ContasFixas: React.FC<Props> = ({ fixas, mes, addFixa, removeFixa, 
               <AnimatePresence>
                 {fixas.map(c => {
                   const pago = isPago(c, mes);
+                  const futura = !isFixaAtiva(c, mes);
                   return (
                     <motion.tr
                       key={c.id}
@@ -71,7 +73,8 @@ export const ContasFixas: React.FC<Props> = ({ fixas, mes, addFixa, removeFixa, 
                       animate={{ opacity: 1, x: 0 }}
                       exit={{ opacity: 0, x: 20, height: 0 }}
                       transition={{ duration: 0.3 }}
-                      className={pago ? 'row-paid' : ''}
+                      className={pago ? 'row-paid' : futura ? 'row-future' : ''}
+                      title={futura ? `Passa a contar a partir de ${c.mesInicio}` : ''}
                     >
                       <td>
                         <input type="text" value={c.nome} placeholder="Ex: Internet, Agua..." onChange={e => updateFixa(c.id, 'nome', e.target.value)} />
@@ -87,6 +90,9 @@ export const ContasFixas: React.FC<Props> = ({ fixas, mes, addFixa, removeFixa, 
                       </td>
                       <td>
                         <input type="text" value={c.venc} placeholder="dia 10" style={{ maxWidth: 90 }} onChange={e => updateFixa(c.id, 'venc', e.target.value)} />
+                      </td>
+                      <td>
+                        <input type="month" value={c.mesInicio || ''} style={{ maxWidth: 130 }} onChange={e => updateFixa(c.id, 'mesInicio', e.target.value)} />
                       </td>
                       <td className="center">
                         <label className="checkbox-3d">
@@ -107,7 +113,7 @@ export const ContasFixas: React.FC<Props> = ({ fixas, mes, addFixa, removeFixa, 
             <tfoot>
               <tr>
                 <td colSpan={2}><strong>Total</strong></td>
-                <td colSpan={4} className="total-value">{fmt(total)}</td>
+                <td colSpan={5} className="total-value">{fmt(total)}</td>
               </tr>
             </tfoot>
           </table>
