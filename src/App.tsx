@@ -67,13 +67,17 @@ function App() {
         <div className="cloud-status" title={
           cloudStatus === 'synced' ? 'Sincronizado com a nuvem' :
           cloudStatus === 'loading' ? 'Sincronizando...' :
-          cloudStatus === 'error' ? 'Erro ao sincronizar' : 'Modo offline'
+          cloudStatus === 'error' ? 'Erro ao sincronizar' :
+          cloudStatus === 'no-config' ? 'Nuvem não configurada — dados apenas locais' :
+          'Modo offline'
         }>
           {cloudStatus === 'synced' && <Cloud size={16} className="cloud-ok" />}
           {cloudStatus === 'loading' && <Loader2 size={16} className="cloud-loading" />}
-          {(cloudStatus === 'error' || cloudStatus === 'offline') && <CloudOff size={16} className="cloud-off" />}
+          {(cloudStatus === 'error' || cloudStatus === 'offline' || cloudStatus === 'no-config') && <CloudOff size={16} className="cloud-off" />}
           <span className="cloud-label">
-            {cloudStatus === 'synced' ? 'Salvo' : cloudStatus === 'loading' ? 'Salvando...' : 'Offline'}
+            {cloudStatus === 'synced' ? 'Salvo' :
+             cloudStatus === 'loading' ? 'Salvando...' :
+             cloudStatus === 'no-config' ? 'Local' : 'Offline'}
           </span>
         </div>
       </motion.header>

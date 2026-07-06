@@ -11,6 +11,10 @@ if (supabaseUrl && supabaseKey) {
 
 const ROW_ID = 'default';
 
+export function isCloudConfigured(): boolean {
+  return supabase !== null;
+}
+
 export async function loadFromCloud(): Promise<any | null> {
   if (!supabase) return null;
 
@@ -20,7 +24,12 @@ export async function loadFromCloud(): Promise<any | null> {
     .eq('id', ROW_ID)
     .single();
 
-  if (error || !data) return null;
+  if (error) {
+    // PGRST116 = "no rows returned" — row doesn't exist yet, not an error
+    if (error.code === 'PGRST116') return null;
+    throw new Error(error.message);
+  }
+  if (!data) return null;
   return data.data;
 }
 

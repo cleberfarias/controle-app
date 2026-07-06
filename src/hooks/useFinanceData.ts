@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { AppState, ContaFixa, Parcelada, Recebivel, FinanciamentoConfig } from '../types';
-import { loadFromCloud, saveToCloud } from '../lib/supabase';
+import { loadFromCloud, saveToCloud, isCloudConfigured } from '../lib/supabase';
 
 const STORAGE_KEY = 'fcv3';
 
@@ -164,7 +164,7 @@ export function getMonthReport(state: AppState, mes: string): MonthReport {
 
 export function useFinanceData() {
   const [state, setState] = useState<AppState>(loadLocal);
-  const [cloudStatus, setCloudStatus] = useState<'loading' | 'synced' | 'error' | 'offline'>('loading');
+  const [cloudStatus, setCloudStatus] = useState<'loading' | 'synced' | 'error' | 'offline' | 'no-config'>('loading');
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const isInitialLoad = useRef(true);
 
@@ -172,6 +172,12 @@ export function useFinanceData() {
 
   // Load from cloud on mount — cloud wins if it has data
   useEffect(() => {
+    if (!isCloudConfigured()) {
+      setCloudStatus('no-config');
+      isInitialLoad.current = false;
+      return;
+    }
+
     loadFromCloud().then(cloudData => {
       if (cloudData) {
         const migrated = migrateState(cloudData);
@@ -179,12 +185,19 @@ export function useFinanceData() {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated)); } catch {}
         setCloudStatus('synced');
       } else {
-        // No cloud data yet — push local to cloud
+        // Row doesn't exist yet in Supabase (PGRST116 was caught and returned null)
+        // Only push local data to cloud if it actually has content — never push empty state
         const local = loadLocal();
-        saveToCloud(local).then(() => setCloudStatus('synced')).catch(() => setCloudStatus('offline'));
+        const hasMeaningfulData = local.fixas.length > 0 || local.parcs.length > 0 || local.salario > 0;
+        if (hasMeaningfulData) {
+          saveToCloud(local).then(() => setCloudStatus('synced')).catch(() => setCloudStatus('offline'));
+        } else {
+          setCloudStatus('offline');
+        }
       }
       isInitialLoad.current = false;
     }).catch(() => {
+      // Real Supabase error (network, auth, etc.) — just use local data, never push to cloud
       setCloudStatus('offline');
       isInitialLoad.current = false;
     });
