@@ -119,7 +119,12 @@ export function parcBaseFromPagas(c: Parcelada, mes: string, pagas: number): num
  * Parceladas ficam ativas enquanto ainda faltam parcelas no início do mês.
  * Divididas são recorrentes e sempre ativas. Sem total de parcelas informado, fica ativa.
  */
+export function isParcFutura(c: Parcelada, mes: string): boolean {
+  return !!c.mesInicio && mes < c.mesInicio;
+}
+
 export function isParcAtiva(c: Parcelada, mes: string): boolean {
+  if (isParcFutura(c, mes)) return false;
   if (c.tipo === 'dividida') return true;
   const total = c.parcelaAtual || 0;
   if (total <= 0) return true;
@@ -379,7 +384,7 @@ export function useFinanceData() {
   const addParc = useCallback(() => {
     mutate(prev => ({
       ...prev,
-      parcs: [...prev.parcs, { id: Date.now(), nome: '', tipo: 'dividida', valorTotal: 0, divisor: 2, parcelaAtual: 1, parcelasPagas: 0, pagoMes: {} }],
+      parcs: [...prev.parcs, { id: Date.now(), nome: '', tipo: 'dividida', valorTotal: 0, divisor: 2, parcelaAtual: 1, parcelasPagas: 0, mesInicio: '', pagoMes: {} }],
     }));
   }, [mutate]);
 

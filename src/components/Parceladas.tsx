@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, X, CreditCard } from 'lucide-react';
 import { GlassCard } from './GlassCard';
 import { Parcelada } from '../types';
-import { fmt, meuValParc, isPago, isParcAtiva, parcPagasAte, parcBaseFromPagas } from '../hooks/useFinanceData';
+import { fmt, meuValParc, isPago, isParcAtiva, isParcFutura, parcPagasAte, parcBaseFromPagas } from '../hooks/useFinanceData';
 
 interface Props {
   parcs: Parcelada[];
@@ -40,6 +40,7 @@ export const Parceladas: React.FC<Props> = ({ parcs, mes, addParc, removeParc, u
         Contas <strong>divididas</strong>: informe o total e o numero de pessoas.
         Contas <strong>parceladas</strong>: informe o valor da parcela, o total de parcelas e quantas já foram pagas.
         Ao marcar <strong>Pago?</strong>, a contagem avança no mês seguinte; quando todas forem pagas, a conta sai do total.
+        Use <strong>1º mês</strong> para contas que só começam a ser pagas mais adiante.
       </p>
 
       {parcs.length === 0 ? (
@@ -61,6 +62,7 @@ export const Parceladas: React.FC<Props> = ({ parcs, mes, addParc, removeParc, u
                 <th>Meu valor</th>
                 <th>Nº parcelas</th>
                 <th>Pagas</th>
+                <th>1º mês</th>
                 <th>Pago?</th>
                 <th></th>
               </tr>
@@ -72,6 +74,7 @@ export const Parceladas: React.FC<Props> = ({ parcs, mes, addParc, removeParc, u
                   const isDi = c.tipo === 'dividida';
                   const pago = isPago(c, mes);
                   const ativa = isParcAtiva(c, mes);
+                  const futura = isParcFutura(c, mes);
                   const pagas = parcPagasAte(c, mes);
                   const faltam = Math.max(0, (c.parcelaAtual || 0) - pagas);
                   return (
@@ -80,7 +83,8 @@ export const Parceladas: React.FC<Props> = ({ parcs, mes, addParc, removeParc, u
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
                       exit={{ opacity: 0, x: 20 }}
-                      className={!ativa ? 'row-done' : pago ? 'row-paid' : ''}
+                      className={futura ? 'row-future' : !ativa ? 'row-done' : pago ? 'row-paid' : ''}
+                      title={futura ? `Passa a contar a partir de ${c.mesInicio}` : ''}
                     >
                       <td>
                         <input type="text" value={c.nome} placeholder="Ex: C6, Nubank..." onChange={e => updateParc(c.id, 'nome', e.target.value)} />
@@ -101,7 +105,7 @@ export const Parceladas: React.FC<Props> = ({ parcs, mes, addParc, removeParc, u
                         </div>
                       </td>
                       <td className="highlight-value">
-                        {ativa ? fmt(mv) : <span className="tag-3d tag-done">Quitada</span>}
+                        {ativa ? fmt(mv) : futura ? fmt(mv) : <span className="tag-3d tag-done">Quitada</span>}
                       </td>
                       <td>
                         {isDi ? <span className="muted-cell">Todo mês</span> : (
@@ -117,6 +121,9 @@ export const Parceladas: React.FC<Props> = ({ parcs, mes, addParc, removeParc, u
                             )}
                           </div>
                         )}
+                      </td>
+                      <td>
+                        <input type="month" value={c.mesInicio || ''} style={{ maxWidth: 130 }} onChange={e => updateParc(c.id, 'mesInicio', e.target.value)} />
                       </td>
                       <td className="center">
                         <label className="checkbox-3d">
@@ -138,7 +145,7 @@ export const Parceladas: React.FC<Props> = ({ parcs, mes, addParc, removeParc, u
               <tr>
                 <td colSpan={4}><strong>Total (minha parte)</strong></td>
                 <td className="highlight-value">{fmt(total)}</td>
-                <td colSpan={4}></td>
+                <td colSpan={5}></td>
               </tr>
             </tfoot>
           </table>
