@@ -149,6 +149,49 @@ body {
   background: rgba(255,255,255,0.04);
   border: 1px solid var(--glass-border);
   flex-shrink: 0;
+  font: inherit;
+  cursor: default;
+}
+
+.cloud-status-error {
+  cursor: pointer;
+  border-color: var(--accent-red);
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.cloud-status-error .cloud-label {
+  color: var(--accent-red);
+  font-weight: 600;
+}
+
+.cloud-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 auto 12px;
+  max-width: 900px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--accent-red);
+  background: rgba(239, 68, 68, 0.12);
+  color: var(--text-primary, #fff);
+  font-size: 13px;
+  line-height: 1.4;
+  position: relative;
+  z-index: 1;
+}
+
+.cloud-banner button {
+  margin-left: auto;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--accent-red);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .cloud-label {

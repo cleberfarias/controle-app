@@ -26,7 +26,7 @@ function getMesLabel(mes: string): string {
 
 function App() {
   const {
-    state, mes, cloudStatus, updateConfig,
+    state, mes, cloudStatus, cloudError, hasPending, retryNow, updateConfig,
     addFixa, removeFixa, updateFixa, toggleFixaPago,
     addParc, removeParc, updateParc, toggleParcPago,
     addRec, removeRec, updateRec, toggleRecRecebido,
@@ -64,23 +64,39 @@ function App() {
           <div className="header-title">Controle Financeiro</div>
           <div className="header-sub">{mesLabel}</div>
         </div>
-        <div className="cloud-status" title={
-          cloudStatus === 'synced' ? 'Sincronizado com a nuvem' :
-          cloudStatus === 'loading' ? 'Sincronizando...' :
-          cloudStatus === 'error' ? 'Erro ao sincronizar' :
-          cloudStatus === 'no-config' ? 'Nuvem não configurada — dados apenas locais' :
-          'Modo offline'
-        }>
+        <button
+          type="button"
+          className={'cloud-status' + (cloudStatus === 'error' ? ' cloud-status-error' : '')}
+          onClick={cloudStatus === 'error' ? retryNow : undefined}
+          title={
+            cloudStatus === 'synced' ? 'Tudo salvo na nuvem' :
+            cloudStatus === 'loading' ? 'Carregando dados da nuvem...' :
+            cloudStatus === 'saving' || cloudStatus === 'pending' ? 'Enviando alterações para a nuvem...' :
+            cloudStatus === 'error' ? `Erro na nuvem: ${cloudError || 'desconhecido'}. Toque para tentar de novo.` :
+            'Nuvem não configurada — dados apenas neste aparelho'
+          }
+        >
           {cloudStatus === 'synced' && <Cloud size={16} className="cloud-ok" />}
-          {cloudStatus === 'loading' && <Loader2 size={16} className="cloud-loading" />}
-          {(cloudStatus === 'error' || cloudStatus === 'offline' || cloudStatus === 'no-config') && <CloudOff size={16} className="cloud-off" />}
+          {(cloudStatus === 'loading' || cloudStatus === 'saving' || cloudStatus === 'pending') && <Loader2 size={16} className="cloud-loading" />}
+          {(cloudStatus === 'error' || cloudStatus === 'no-config') && <CloudOff size={16} className="cloud-off" />}
           <span className="cloud-label">
             {cloudStatus === 'synced' ? 'Salvo' :
-             cloudStatus === 'loading' ? 'Salvando...' :
-             cloudStatus === 'no-config' ? 'Local' : 'Offline'}
+             cloudStatus === 'loading' ? 'Carregando...' :
+             cloudStatus === 'saving' || cloudStatus === 'pending' ? 'Salvando...' :
+             cloudStatus === 'error' ? (hasPending ? 'Não salvo' : 'Offline') :
+             'Local'}
           </span>
-        </div>
+        </button>
       </motion.header>
+
+      {cloudStatus === 'error' && (
+        <div className="cloud-banner" role="alert">
+          {hasPending
+            ? 'Sem conexão com a nuvem. Suas alterações estão guardadas só neste aparelho e serão enviadas automaticamente quando a conexão voltar.'
+            : 'Sem conexão com a nuvem. Os dados exibidos podem estar desatualizados — evite fazer alterações até voltar.'}
+          <button type="button" onClick={retryNow}>Tentar agora</button>
+        </div>
+      )}
 
       <main className="app-content">
         <SummaryCards

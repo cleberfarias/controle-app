@@ -162,87 +162,184 @@ export function getMonthReport(state: AppState, mes: string): MonthReport {
   };
 }
 
+const PENDING_KEY = 'fcv3_pending'; // ISO time of the last local edit not yet confirmed by the cloud
+const RETRY_MS = 15000;
+const SAVE_DEBOUNCE_MS = 800;
+
+function readLS(key: string): string | null {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+function writeLS(key: string, value: string | null) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {}
+}
+
+function hasMeaningfulData(s: AppState): boolean {
+  return s.fixas.length > 0 || s.parcs.length > 0 || s.recs.length > 0 || s.salario > 0;
+}
+
+export type CloudStatus = 'loading' | 'saving' | 'pending' | 'synced' | 'error' | 'no-config';
+
 export function useFinanceData() {
   const [state, setState] = useState<AppState>(loadLocal);
-  const [cloudStatus, setCloudStatus] = useState<'loading' | 'synced' | 'error' | 'offline' | 'no-config'>('loading');
+  const [cloudStatus, setCloudStatus] = useState<CloudStatus>(isCloudConfigured() ? 'loading' : 'no-config');
+  const [cloudError, setCloudError] = useState<string | null>(null);
+  const [hasPending, setHasPending] = useState<boolean>(() => !!readLS(PENDING_KEY));
+
+  const stateRef = useRef(state);
+  const cloudReady = useRef(false); // true once the cloud copy was loaded successfully
+  const saving = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const isInitialLoad = useRef(true);
+  const retryTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const mes = state.mes || currentMonth();
 
-  // Load from cloud on mount — cloud wins if it has data
-  useEffect(() => {
-    if (!isCloudConfigured()) {
-      setCloudStatus('no-config');
-      isInitialLoad.current = false;
-      return;
-    }
+  const fail = (e: unknown, retry: () => void) => {
+    setCloudStatus('error');
+    setCloudError(e instanceof Error ? e.message : String(e));
+    if (retryTimer.current) clearTimeout(retryTimer.current);
+    retryTimer.current = setTimeout(retry, RETRY_MS);
+  };
 
-    loadFromCloud().then(cloudData => {
-      if (cloudData) {
-        const migrated = migrateState(cloudData);
-        setState(migrated);
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated)); } catch {}
-        setCloudStatus('synced');
-      } else {
-        // Row doesn't exist yet in Supabase (PGRST116 was caught and returned null)
-        // Only push local data to cloud if it actually has content — never push empty state
-        const local = loadLocal();
-        const hasMeaningfulData = local.fixas.length > 0 || local.parcs.length > 0 || local.salario > 0;
-        if (hasMeaningfulData) {
-          saveToCloud(local).then(() => setCloudStatus('synced')).catch(() => setCloudStatus('offline'));
-        } else {
-          setCloudStatus('offline');
-        }
-      }
-      isInitialLoad.current = false;
-    }).catch(() => {
-      // Real Supabase error (network, auth, etc.) — just use local data, never push to cloud
-      setCloudStatus('offline');
-      isInitialLoad.current = false;
-    });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Save to localStorage + debounced cloud save on every state change
-  useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
-
-    if (isInitialLoad.current) return;
+  // Push pending local changes to the cloud. Only runs after the cloud copy was loaded,
+  // so stale local data can never overwrite newer cloud data.
+  const flushRef = useRef<() => Promise<void>>(async () => {});
+  flushRef.current = async () => {
+    if (!isCloudConfigured() || !cloudReady.current || saving.current) return;
+    const pendingAt = readLS(PENDING_KEY);
+    if (!pendingAt) return;
 
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      saveToCloud(state)
-        .then(() => setCloudStatus('synced'))
-        .catch(() => setCloudStatus('error'));
-    }, 1500);
+    saving.current = true;
+    setCloudStatus('saving');
+    try {
+      await saveToCloud(stateRef.current, pendingAt);
+      saving.current = false;
+      setCloudError(null);
+      if (readLS(PENDING_KEY) === pendingAt) {
+        writeLS(PENDING_KEY, null);
+        setHasPending(false);
+        setCloudStatus('synced');
+      } else {
+        // more edits happened while saving
+        flushRef.current();
+      }
+    } catch (e) {
+      saving.current = false;
+      fail(e, () => flushRef.current());
+    }
+  };
 
-    return () => { if (saveTimer.current) clearTimeout(saveTimer.current); };
-  }, [state]);
+  // Load the cloud copy and reconcile with local changes (newest wins).
+  const syncRef = useRef<() => Promise<void>>(async () => {});
+  syncRef.current = async () => {
+    if (!isCloudConfigured() || saving.current) return;
+    try {
+      const row = await loadFromCloud();
+      const pendingAt = readLS(PENDING_KEY);
+      const cloudAt = row?.updatedAt ? Date.parse(row.updatedAt) : 0;
+      cloudReady.current = true;
+      setCloudError(null);
 
-  const updateConfig = useCallback((partial: Partial<AppState>) => {
-    setState(prev => ({ ...prev, ...partial }));
+      if (row && (!pendingAt || cloudAt >= Date.parse(pendingAt))) {
+        const migrated = migrateState(row.data);
+        stateRef.current = migrated;
+        setState(migrated);
+        writeLS(STORAGE_KEY, JSON.stringify(migrated));
+        writeLS(PENDING_KEY, null);
+        setHasPending(false);
+        setCloudStatus('synced');
+      } else if (pendingAt) {
+        await flushRef.current();
+      } else if (!row && hasMeaningfulData(stateRef.current)) {
+        writeLS(PENDING_KEY, new Date().toISOString());
+        setHasPending(true);
+        await flushRef.current();
+      } else {
+        setCloudStatus('synced');
+      }
+    } catch (e) {
+      fail(e, () => (cloudReady.current ? flushRef.current() : syncRef.current()));
+    }
+  };
+
+  // Initial load + resync when the app comes back to the foreground or the network returns
+  useEffect(() => {
+    if (!isCloudConfigured()) return;
+    syncRef.current();
+
+    const onVisible = () => {
+      if (document.visibilityState === 'hidden') {
+        flushRef.current(); // save right away when the app is closed/minimized
+      } else if (readLS(PENDING_KEY) && cloudReady.current) {
+        flushRef.current();
+      } else {
+        syncRef.current(); // pick up changes made on another device
+      }
+    };
+    const onOnline = () => (cloudReady.current && readLS(PENDING_KEY) ? flushRef.current() : syncRef.current());
+
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onOnline);
+    const onPageHide = () => flushRef.current();
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('pagehide', onPageHide);
+      if (retryTimer.current) clearTimeout(retryTimer.current);
+    };
   }, []);
 
+  // Persist locally on every change; schedule a cloud save when there are pending edits
+  useEffect(() => {
+    stateRef.current = state;
+    writeLS(STORAGE_KEY, JSON.stringify(state));
+    if (!isCloudConfigured() || !readLS(PENDING_KEY)) return;
+    if (cloudReady.current && !saving.current) setCloudStatus('pending');
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => flushRef.current(), SAVE_DEBOUNCE_MS);
+  }, [state]);
+
+  // Every user edit goes through here so it is marked as pending until the cloud confirms it
+  const mutate = useCallback((fn: (prev: AppState) => AppState) => {
+    writeLS(PENDING_KEY, new Date().toISOString());
+    setHasPending(true);
+    setState(fn);
+  }, []);
+
+  const retryNow = useCallback(() => {
+    if (retryTimer.current) clearTimeout(retryTimer.current);
+    if (cloudReady.current) flushRef.current(); else syncRef.current();
+  }, []);
+
+  const updateConfig = useCallback((partial: Partial<AppState>) => {
+    mutate(prev => ({ ...prev, ...partial }));
+  }, [mutate]);
+
   const addFixa = useCallback(() => {
-    setState(prev => ({
+    mutate(prev => ({
       ...prev,
       fixas: [...prev.fixas, { id: Date.now(), nome: '', valor: 0, tipo: 'fixa', venc: '', mesInicio: '', pagoMes: {} }],
     }));
-  }, []);
+  }, [mutate]);
 
   const removeFixa = useCallback((id: number) => {
-    setState(prev => ({ ...prev, fixas: prev.fixas.filter(c => c.id !== id) }));
-  }, []);
+    mutate(prev => ({ ...prev, fixas: prev.fixas.filter(c => c.id !== id) }));
+  }, [mutate]);
 
   const updateFixa = useCallback((id: number, field: string, value: any) => {
-    setState(prev => ({
+    mutate(prev => ({
       ...prev,
       fixas: prev.fixas.map(c => c.id === id ? { ...c, [field]: value } : c),
     }));
-  }, []);
+  }, [mutate]);
 
   const toggleFixaPago = useCallback((id: number, checked: boolean) => {
-    setState(prev => {
+    mutate(prev => {
       const m = prev.mes || currentMonth();
       return {
         ...prev,
@@ -251,28 +348,28 @@ export function useFinanceData() {
         ),
       };
     });
-  }, []);
+  }, [mutate]);
 
   const addParc = useCallback(() => {
-    setState(prev => ({
+    mutate(prev => ({
       ...prev,
       parcs: [...prev.parcs, { id: Date.now(), nome: '', tipo: 'dividida', valorTotal: 0, divisor: 2, parcelaAtual: 1, parcelasPagas: 0, pagoMes: {} }],
     }));
-  }, []);
+  }, [mutate]);
 
   const removeParc = useCallback((id: number) => {
-    setState(prev => ({ ...prev, parcs: prev.parcs.filter(c => c.id !== id) }));
-  }, []);
+    mutate(prev => ({ ...prev, parcs: prev.parcs.filter(c => c.id !== id) }));
+  }, [mutate]);
 
   const updateParc = useCallback((id: number, field: string, value: any) => {
-    setState(prev => ({
+    mutate(prev => ({
       ...prev,
       parcs: prev.parcs.map(c => c.id === id ? { ...c, [field]: value } : c),
     }));
-  }, []);
+  }, [mutate]);
 
   const toggleParcPago = useCallback((id: number, checked: boolean) => {
-    setState(prev => {
+    mutate(prev => {
       const m = prev.mes || currentMonth();
       return {
         ...prev,
@@ -281,28 +378,28 @@ export function useFinanceData() {
         ),
       };
     });
-  }, []);
+  }, [mutate]);
 
   const addRec = useCallback(() => {
-    setState(prev => ({
+    mutate(prev => ({
       ...prev,
       recs: [...prev.recs, { id: Date.now(), cliente: '', aPagar: 0, p1: 0, p2: 0, recebidoMes: {} }],
     }));
-  }, []);
+  }, [mutate]);
 
   const removeRec = useCallback((id: number) => {
-    setState(prev => ({ ...prev, recs: prev.recs.filter(c => c.id !== id) }));
-  }, []);
+    mutate(prev => ({ ...prev, recs: prev.recs.filter(c => c.id !== id) }));
+  }, [mutate]);
 
   const updateRec = useCallback((id: number, field: string, value: any) => {
-    setState(prev => ({
+    mutate(prev => ({
       ...prev,
       recs: prev.recs.map(c => c.id === id ? { ...c, [field]: value } : c),
     }));
-  }, []);
+  }, [mutate]);
 
   const toggleRecRecebido = useCallback((id: number, checked: boolean) => {
-    setState(prev => {
+    mutate(prev => {
       const m = prev.mes || currentMonth();
       return {
         ...prev,
@@ -311,37 +408,37 @@ export function useFinanceData() {
         ),
       };
     });
-  }, []);
+  }, [mutate]);
 
   const updateFin = useCallback((partial: Partial<FinanciamentoConfig>) => {
-    setState(prev => ({ ...prev, fin: { ...prev.fin, ...partial } }));
-  }, []);
+    mutate(prev => ({ ...prev, fin: { ...prev.fin, ...partial } }));
+  }, [mutate]);
 
   const toggleFinPaga = useCallback((num: number, checked: boolean) => {
-    setState(prev => {
+    mutate(prev => {
       const next = { ...prev.finPagas };
       if (checked) next[num] = true; else delete next[num];
       return { ...prev, finPagas: next };
     });
-  }, []);
+  }, [mutate]);
 
   const addAmort = useCallback(() => {
-    setState(prev => ({
+    mutate(prev => ({
       ...prev,
       finAmorts: [...prev.finAmorts, { id: Date.now(), data: '', valor: 0, origem: 'proprio' as const, estrategia: 'prazo' as const, aposParcela: 0 }],
     }));
-  }, []);
+  }, [mutate]);
 
   const removeAmort = useCallback((id: number) => {
-    setState(prev => ({ ...prev, finAmorts: prev.finAmorts.filter(a => a.id !== id) }));
-  }, []);
+    mutate(prev => ({ ...prev, finAmorts: prev.finAmorts.filter(a => a.id !== id) }));
+  }, [mutate]);
 
   const updateAmort = useCallback((id: number, field: string, value: any) => {
-    setState(prev => ({
+    mutate(prev => ({
       ...prev,
       finAmorts: prev.finAmorts.map(a => a.id === id ? { ...a, [field]: value } : a),
     }));
-  }, []);
+  }, [mutate]);
 
   const entrada = state.salario + state.beneficio + state.comissao;
   const invest = state.investimento;
@@ -357,6 +454,9 @@ export function useFinanceData() {
     state,
     mes,
     cloudStatus,
+    cloudError,
+    hasPending,
+    retryNow,
     updateConfig,
     addFixa, removeFixa, updateFixa, toggleFixaPago,
     addParc, removeParc, updateParc, toggleParcPago,
