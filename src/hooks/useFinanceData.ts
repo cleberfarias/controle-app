@@ -101,6 +101,32 @@ export function fmt(v: number): string {
   });
 }
 
+function countPaidMonths(pagoMes: Record<string, boolean>, mes: string, inclusive: boolean): number {
+  return Object.entries(pagoMes || {}).filter(([m, v]) => v && (inclusive ? m <= mes : m < mes)).length;
+}
+
+/** Parcelas pagas até o mês informado (inclusive): valor-base digitado + meses marcados como pagos. */
+export function parcPagasAte(c: Parcelada, mes: string): number {
+  return (c.parcelasPagas || 0) + countPaidMonths(c.pagoMes, mes, true);
+}
+
+/** Converte o número de "pagas" digitado no mês atual de volta para o valor-base armazenado. */
+export function parcBaseFromPagas(c: Parcelada, mes: string, pagas: number): number {
+  return pagas - countPaidMonths(c.pagoMes, mes, true);
+}
+
+/**
+ * Parceladas ficam ativas enquanto ainda faltam parcelas no início do mês.
+ * Divididas são recorrentes e sempre ativas. Sem total de parcelas informado, fica ativa.
+ */
+export function isParcAtiva(c: Parcelada, mes: string): boolean {
+  if (c.tipo === 'dividida') return true;
+  const total = c.parcelaAtual || 0;
+  if (total <= 0) return true;
+  const pagasAntes = (c.parcelasPagas || 0) + countPaidMonths(c.pagoMes, mes, false);
+  return pagasAntes < total;
+}
+
 export function isPago(item: ContaFixa | Parcelada, mes: string): boolean {
   return !!item.pagoMes[mes];
 }
@@ -443,7 +469,7 @@ export function useFinanceData() {
   const entrada = state.salario + state.beneficio + state.comissao;
   const invest = state.investimento;
   const totFix = state.fixas.filter(c => isFixaAtiva(c, mes)).reduce((s, c) => s + c.valor, 0);
-  const totParc = state.parcs.reduce((s, c) => s + meuValParc(c), 0);
+  const totParc = state.parcs.filter(c => isParcAtiva(c, mes)).reduce((s, c) => s + meuValParc(c), 0);
   const totGast = totFix + totParc;
   const passar = entrada - totGast - invest;
   const totRec = state.recs.reduce((s, c) => s + c.p1 + c.p2, 0);

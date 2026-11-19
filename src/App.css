@@ -1266,3 +1266,32 @@ tfoot td {
     font-size: 11px;
   }
 }
+
+/* ═══════════════════════ PARCELAS QUITADAS ═══════════════════════ */
+
+.row-done td {
+  opacity: 0.45;
+}
+
+.tag-done {
+  background: rgba(16, 185, 129, 0.15);
+  color: var(--accent-green);
+}
+
+.muted-cell {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.pagas-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pagas-hint {
+  font-size: 10px;
+  color: var(--text-secondary);
+  padding-left: 4px;
+}
