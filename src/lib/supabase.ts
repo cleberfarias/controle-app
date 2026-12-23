@@ -9,6 +9,8 @@ if (supabaseUrl && supabaseKey) {
   supabase = createClient(supabaseUrl, supabaseKey);
 }
 
+export function getSupabaseClient(): SupabaseClient | null { return supabase; }
+
 const ROW_ID = 'default';
 
 export interface CloudRow {

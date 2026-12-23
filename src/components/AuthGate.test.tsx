@@ -1,0 +1,10 @@
+import React from 'react';
+import {fireEvent,render,screen,waitFor} from '@testing-library/react';
+const mockGetSession=jest.fn(),mockGetUser=jest.fn(),mockSignOut=jest.fn(),mockSignIn=jest.fn(),mockAccess=jest.fn();
+jest.mock('../lib/supabase',()=>({getSupabaseClient:()=>mockDb}));
+const mockDb={auth:{getSession:mockGetSession,getUser:mockGetUser,onAuthStateChange:()=>({data:{subscription:{unsubscribe:jest.fn()}}}),signInWithPassword:mockSignIn,signOut:mockSignOut},from:()=>({select:()=>({eq:()=>({maybeSingle:mockAccess})})})};
+const {AuthGate}=require('./AuthGate');
+beforeEach(()=>{jest.resetAllMocks();mockGetSession.mockResolvedValue({data:{session:null}});mockGetUser.mockResolvedValue({data:{user:{id:'owner'}}});mockAccess.mockResolvedValue({data:{user_id:'owner'}});mockSignOut.mockResolvedValue({error:null});});
+test('anonymous session cannot mount financial application',async()=>{render(<AuthGate><div>Conteúdo privado</div></AuthGate>);await screen.findByRole('button',{name:'Entrar'});expect(screen.queryByText('Conteúdo privado')).not.toBeInTheDocument();expect(mockAccess).not.toHaveBeenCalled();});
+test('authenticated non-owner is denied',async()=>{mockGetSession.mockResolvedValue({data:{session:{user:{id:'other'}}}});mockGetUser.mockResolvedValue({data:{user:{id:'other'}}});mockAccess.mockResolvedValue({data:null});render(<AuthGate><div>Conteúdo privado</div></AuthGate>);await screen.findByRole('alert');expect(screen.queryByText('Conteúdo privado')).not.toBeInTheDocument();});
+test('verified owner sees application; logout hides it',async()=>{mockGetSession.mockResolvedValue({data:{session:{user:{id:'owner'}}}});render(<AuthGate><div>Conteúdo privado</div></AuthGate>);await screen.findByText('Conteúdo privado');fireEvent.click(screen.getByRole('button',{name:'Sair da conta'}));await waitFor(()=>expect(screen.queryByText('Conteúdo privado')).not.toBeInTheDocument());expect(mockSignOut).toHaveBeenCalledWith({scope:'local'});});
