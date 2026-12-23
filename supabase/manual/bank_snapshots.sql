@@ -5,6 +5,7 @@ begin;
 create table if not exists public.bank_monthly_snapshots (
   user_id uuid not null references auth.users(id) on delete cascade,
   month text not null check (month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+  accounts jsonb not null default '[]'::jsonb check(jsonb_typeof(accounts)='array'),
   transactions jsonb not null check (jsonb_typeof(transactions)='array'),
   synced_at timestamptz not null,
   primary key (user_id, month)

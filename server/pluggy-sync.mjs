@@ -38,6 +38,17 @@ export function normalize(account, tx, month) {
   const bill = tx.providerCode === 'PAGAMENTO_FATURA' || /pagamento (de |da )?fatura/i.test(description) || (account.type === 'CREDIT' && /pagamento recebido/i.test(description));
   return {id:tx.id, accountId:account.id, account:account.label, date, description, amountCents:tx.type==='DEBIT' ? -magnitude:magnitude, billPayment:bill, kind:account.type};
 }
+const cents = value => typeof value === 'number' && Number.isFinite(value) && Number.isSafeInteger(Math.round(value*100)) ? Math.round(value*100):null;
+const day = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)?value.slice(0,10):null;
+export function accountSummary(account,label,bills=[],billsAvailable=false){
+  const credit=account.creditData||{};
+  return {id:account.id,label,kind:account.type,balanceCents:cents(account.balance),
+    creditLimitCents:account.type==='CREDIT'?cents(credit.creditLimit):null,
+    availableCreditLimitCents:account.type==='CREDIT'?cents(credit.availableCreditLimit):null,
+    minimumPaymentCents:account.type==='CREDIT'?cents(credit.minimumPayment):null,
+    dueDate:day(credit.balanceDueDate),closingDate:day(credit.balanceCloseDate),
+    billsAvailable,bills:bills.filter(b=>b.totalAmountCurrencyCode==='BRL'&&day(b.dueDate)).map(b=>({dueDate:day(b.dueDate),closingDate:day(b.billClosingDate),totalCents:cents(b.totalAmount),minimumCents:cents(b.minimumPaymentAmount)})).sort((a,b)=>b.dueDate.localeCompare(a.dueDate)).slice(0,3)};
+}
 async function json(fetcher,url,options) {
   const res=await fetcher(url,{...options,signal:AbortSignal.timeout(10000),redirect:'error'});
   if(!res.ok) throw Error('remote_request_failed');
@@ -50,6 +61,7 @@ export async function collectSnapshots({fetcher=fetch, env=process.env, now=new 
   if(typeof auth.apiKey!=='string'||!auth.apiKey) throw Error('bad_api_key');
   const headers={'X-API-KEY':auth.apiKey};
   const accounts=new Map();
+  const summaries=new Map();
   for(const itemId of itemIds){
     // Fail closed on lost consent, errors or partial pages. Never overwrite last good snapshot.
     const item=await json(fetcher,BASE+'/items/'+itemId,{headers});
@@ -61,12 +73,21 @@ export async function collectSnapshots({fetcher=fetch, env=process.env, now=new 
       if(a.currencyCode!=='BRL' || !(a.type==='BANK'||(a.type==='CREDIT'&&a.subtype==='CREDIT_CARD'))) continue;
       const bank=String(item.connector?.name||'Instituição').slice(0,80);
       const name=String(a.marketingName||a.name||'Conta').slice(0,80);
-      accounts.set(a.id,{id:a.id,type:a.type,currencyCode:a.currencyCode,label:`${bank} · ${name}`});
+      const label=`${bank} · ${name}`;
+      accounts.set(a.id,{id:a.id,type:a.type,currencyCode:a.currencyCode,label});
+      let bills=[],billsAvailable=false;
+      if(a.type==='CREDIT'){
+        try{const billPage=await json(fetcher,BASE+'/bills?'+new URLSearchParams({accountId:a.id,pageSize:'500'}),{headers});
+          if(Array.isArray(billPage.results)&&!(billPage.totalPages>1)){bills=billPage.results;billsAvailable=true;}
+        }catch{/* Some institutions do not expose bills via consent. Keep balance/transactions; label availability. */}
+      }
+      summaries.set(a.id,accountSummary(a,label,bills,billsAvailable));
     }
   }
   if(!accounts.size || accounts.size>25) throw Error('no_or_too_many_accounts');
   const rows=[];
-  for(const month of months(now)){
+  const periods=months(now);
+  for(const month of periods){
     const [dateFrom,dateTo]=period(month);
     const entries=new Map();
     for(const account of accounts.values()){
@@ -83,7 +104,7 @@ export async function collectSnapshots({fetcher=fetch, env=process.env, now=new 
       if(!done)throw Error('transaction_page_limit');
     }
     if(entries.size>15000)throw Error('too_many_transactions');
-    rows.push({user_id:env.BANK_OWNER_USER_ID,month,transactions:[...entries.values()].sort((a,b)=>b.date.localeCompare(a.date)),synced_at:now.toISOString()});
+    rows.push({user_id:env.BANK_OWNER_USER_ID,month,accounts:month===periods[1]?[...summaries.values()]:[],transactions:[...entries.values()].sort((a,b)=>b.date.localeCompare(a.date)),synced_at:now.toISOString()});
   }
   return rows;
 }
