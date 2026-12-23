@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { categories, Category, duplicateStatus, mergeTransactions, parseStatement, Source, totals, Transaction } from '../lib/transactions';
 import './Transactions.css';
+import { BankMovements } from './BankMovements';
 
 const STORAGE_KEY='controle-transactions-v1';
 const MAX_BYTES=5_000_000;
@@ -86,6 +87,7 @@ export function Transactions() {
   const filtered=month?ledger.filter(t=>t.date.startsWith(month)):ledger;
   const total=totals(filtered);const selected=preview.filter(p=>p.selected&&p.duplicate!=='exact').length;
   return <section className="import-ledger" aria-label="Movimentações importadas">
+    <BankMovements />
     <div className="import-card">
       <div className="import-kicker">CONTROLE DE MOVIMENTAÇÕES</div>
       <h2>Extratos e cartões</h2>
