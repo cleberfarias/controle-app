@@ -396,9 +396,9 @@ export function useFinanceData(bank?:BillSnapshot|null) {
     }));
   }, [mutate]);
 
-  const toggleFixaPago = useCallback((id: number, checked: boolean) => {
+  const toggleFixaPago = useCallback((id: number, checked: boolean, targetMonth?:string) => {
     mutate(prev => {
-      const m = prev.mes || currentMonth();
+      const m = targetMonth || prev.mes || currentMonth();
       return {
         ...prev,
         fixas: prev.fixas.map(c =>
@@ -433,9 +433,9 @@ export function useFinanceData(bank?:BillSnapshot|null) {
     });
   },[mutate]);
 
-  const toggleParcPago = useCallback((id: number, checked: boolean) => {
+  const toggleParcPago = useCallback((id: number, checked: boolean, targetMonth?:string) => {
     mutate(prev => {
-      const m = prev.mes || currentMonth();
+      const m = targetMonth || prev.mes || currentMonth();
       return {
         ...prev,
         parcs: prev.parcs.map(c =>

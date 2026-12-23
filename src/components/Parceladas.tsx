@@ -63,7 +63,7 @@ export const Parceladas: React.FC<Props> = ({ parcs, mes, addParc, removeParc, u
           <p>Nenhuma conta parcelada/dividida.</p>
         </div>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap responsive-finance-table">
           <table>
             <thead>
               <tr>
@@ -99,7 +99,7 @@ export const Parceladas: React.FC<Props> = ({ parcs, mes, addParc, removeParc, u
                       className={futura ? 'row-future' : !ativa ? 'row-done' : pago ? 'row-paid' : ''}
                       title={futura ? `Passa a contar a partir de ${c.mesInicio}` : ''}
                     >
-                      <td>
+                      <td data-label="Nome e cartão">
                         <input type="text" value={c.nome} placeholder="Ex: C6, Nubank..." onChange={e => updateParc(c.id, 'nome', e.target.value)} />
                         <label className="hint-text" style={{display:'block',marginTop:6}}>
                           Fonte da fatura
@@ -111,34 +111,34 @@ export const Parceladas: React.FC<Props> = ({ parcs, mes, addParc, removeParc, u
                         </label>
                         {c.bankCardId&&<small className="muted-cell">Automático desde {c.bankLinkStart||'o cadastro'}</small>}
                       </td>
-                      <td>
+                      <td data-label="Tipo">
                         <select value={c.tipo} onChange={e => updateParc(c.id, 'tipo', e.target.value)}>
                           <option value="dividida">Dividida</option>
                           <option value="parcelada">Parcelada</option>
                         </select>
                       </td>
-                      <td>
+                      <td data-label="Valor total">
                         {value.source==='bank'&&<strong>{fmt(value.total)}</strong>}
                         {c.bankCardId&&<small style={{display:'block'}}>Estimativa manual</small>}
                         <input type="number" aria-label={`Estimativa de ${c.nome||'conta'}`} value={c.valorTotal || ''} placeholder="Total" onChange={e => updateParc(c.id, 'valorTotal', pm(e.target.value))} />
                         {value.source==='bank'&&<small style={{display:'block'}}>Fatura do banco · vence {value.due?.split('-').reverse().join('/')}</small>}
                         {value.source==='estimate'&&<small style={{display:'block'}}>Aguardando fatura do mês</small>}
                       </td>
-                      <td>
+                      <td data-label="Divisor">
                         <div className="divisor-cell">
                           <input type="number" value={c.divisor || 2} min={1} max={60} onChange={e => updateParc(c.id, 'divisor', pm(e.target.value))} />
                           <span className={`tag-3d ${isDi ? 'tag-div' : 'tag-par'}`}>{isDi ? 'pessoas' : 'x'}</span>
                         </div>
                       </td>
-                      <td className="highlight-value">
+                      <td data-label="Minha parte" className="highlight-value">
                         {ativa ? fmt(mv) : futura ? fmt(mv) : <span className="tag-3d tag-done">Quitada</span>}
                       </td>
-                      <td>
+                      <td data-label="Nº parcelas">
                         {isDi ? <span className="muted-cell">Todo mês</span> : (
                           <input type="number" value={c.parcelaAtual || ''} placeholder="10" min={1} onChange={e => updateParc(c.id, 'parcelaAtual', pm(e.target.value))} />
                         )}
                       </td>
-                      <td>
+                      <td data-label="Pagas">
                         {isDi ? <span className="muted-cell">—</span> : (
                           <div className="pagas-cell">
                             <input type="number" value={pagas} min={0} onChange={e => updateParc(c.id, 'parcelasPagas', parcBaseFromPagas(c, mes, pm(e.target.value)))} />
@@ -148,16 +148,16 @@ export const Parceladas: React.FC<Props> = ({ parcs, mes, addParc, removeParc, u
                           </div>
                         )}
                       </td>
-                      <td>
+                      <td data-label="1º mês">
                         <input type="month" value={c.mesInicio || ''} style={{ maxWidth: 130 }} onChange={e => updateParc(c.id, 'mesInicio', e.target.value)} />
                       </td>
-                      <td className="center">
+                      <td data-label="Pago?" className="center">
                         <label className="checkbox-3d">
                           <input type="checkbox" checked={pago} disabled={!ativa && !pago} onChange={e => toggleParcPago(c.id, e.target.checked)} />
                           <span className="checkmark" />
                         </label>
                       </td>
-                      <td>
+                      <td data-label="Excluir">
                         <motion.button className="btn-del-3d" onClick={() => removeParc(c.id)} whileHover={{ scale: 1.1, rotate: 90 }} whileTap={{ scale: 0.9 }}>
                           <X size={14} />
                         </motion.button>

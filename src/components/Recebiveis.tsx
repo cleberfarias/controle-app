@@ -47,7 +47,7 @@ export const Recebiveis: React.FC<Props> = ({ recs, mes, addRec, removeRec, upda
           <p>Nenhum item a receber.</p>
         </div>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap responsive-finance-table">
           <table>
             <thead>
               <tr>
@@ -73,26 +73,26 @@ export const Recebiveis: React.FC<Props> = ({ recs, mes, addRec, removeRec, upda
                       exit={{ opacity: 0, x: 20 }}
                       className={recebido ? 'row-paid' : ''}
                     >
-                      <td>
+                      <td data-label="Cliente">
                         <input type="text" value={c.cliente} placeholder="Nome do cliente / venda" onChange={e => updateRec(c.id, 'cliente', e.target.value)} />
                       </td>
-                      <td>
+                      <td data-label="Total">
                         <input type="number" value={c.aPagar || ''} placeholder="0,00" onChange={e => updateRec(c.id, 'aPagar', pm(e.target.value))} />
                       </td>
-                      <td>
+                      <td data-label="1ª parcela">
                         <input type="number" value={c.p1 || ''} placeholder="0,00" onChange={e => updateRec(c.id, 'p1', pm(e.target.value))} />
                       </td>
-                      <td>
+                      <td data-label="2ª parcela">
                         <input type="number" value={c.p2 || ''} placeholder="0,00" onChange={e => updateRec(c.id, 'p2', pm(e.target.value))} />
                       </td>
-                      <td className="success-value">{fmt(tot)}</td>
-                      <td className="center">
+                      <td data-label="Recebido" className="success-value">{fmt(tot)}</td>
+                      <td data-label="OK?" className="center">
                         <label className="checkbox-3d">
                           <input type="checkbox" checked={recebido} onChange={e => toggleRecRecebido(c.id, e.target.checked)} />
                           <span className="checkmark" />
                         </label>
                       </td>
-                      <td>
+                      <td data-label="Excluir">
                         <motion.button className="btn-del-3d" onClick={() => removeRec(c.id)} whileHover={{ scale: 1.1, rotate: 90 }} whileTap={{ scale: 0.9 }}>
                           <X size={14} />
                         </motion.button>

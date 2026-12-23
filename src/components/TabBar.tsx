@@ -10,19 +10,19 @@ interface Props {
 }
 
 const tabs: { id: TabId; label: string; icon: React.FC<any> }[] = [
-  { id: 'pay', label: 'A pagar', icon: ListChecks },
+  { id: 'pay', label: 'Visão geral', icon: ListChecks },
   { id: 'fixas', label: 'Contas fixas', icon: ListChecks },
   { id: 'parc', label: 'Parceladas', icon: CreditCard },
   { id: 'rec', label: 'A receber', icon: Inbox },
   { id: 'inv', label: 'Investimento', icon: TrendingUp },
-  { id: 'fin', label: 'Financiamento', icon: Home },
-  { id: 'rel', label: 'Relatorio', icon: FileBarChart },
+  { id: 'fin', label: 'Simulação', icon: Home },
+  { id: 'rel', label: 'Relatório', icon: FileBarChart },
   { id: 'mov', label: 'Movimentações', icon: ArrowLeftRight },
 ];
 
 export const TabBar: React.FC<Props> = ({ activeTab, setActiveTab }) => {
   return (
-    <div className="tab-bar-3d">
+    <nav className="tab-bar-3d" aria-label="Navegação financeira">
       {tabs.map(tab => (
         <motion.button
           key={tab.id}
@@ -46,6 +46,6 @@ export const TabBar: React.FC<Props> = ({ activeTab, setActiveTab }) => {
           )}
         </motion.button>
       ))}
-    </div>
+    </nav>
   );
 };

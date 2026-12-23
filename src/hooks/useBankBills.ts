@@ -2,7 +2,7 @@ import {useEffect,useState,useCallback} from 'react';
 import {getSupabaseClient} from '../lib/supabase';
 import {BankBills,BillSnapshot} from '../lib/bankBills';
 export function useBankBills():BankBills {
-  const [latest,setLatest]=useState<BillSnapshot|null>(null);
+  const [history,setHistory]=useState<BillSnapshot[]>([]);
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState(false);
   const [version,setVersion]=useState(0);
@@ -20,12 +20,12 @@ export function useBankBills():BankBills {
     void(async()=>{
       try{
         const {data:auth,error:authError}=await db.auth.getUser();if(authError||!auth.user)throw Error();
-        const {data,error}=await db.from('bank_monthly_snapshots').select('month,synced_at,accounts').eq('user_id',auth.user.id).order('month',{ascending:false}).limit(1).maybeSingle();
-        if(error)throw Error();if(live)setLatest(data as BillSnapshot|null);
-      }catch{if(live){setLatest(null);setError(true);}}
+        const {data,error}=await db.from('bank_monthly_snapshots').select('month,synced_at,accounts,transactions').eq('user_id',auth.user.id).order('month',{ascending:false}).limit(2);
+        if(error)throw Error();if(live)setHistory((data||[]) as BillSnapshot[]);
+      }catch{if(live){setHistory([]);setError(true);}}
       finally{if(live)setLoading(false);}
     })();
     return()=>{live=false;};
   },[version]);
-  return {latest,loading,error,refresh};
+  return {latest:history[0]||null,history,loading,error,refresh};
 }

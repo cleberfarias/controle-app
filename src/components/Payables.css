@@ -1,3 +1,68 @@
 .payables-section{display:grid;gap:16px}.payables-card{padding:20px;border:1px solid rgba(148,163,184,.25);border-radius:18px;background:rgba(15,23,42,.74);color:#f1f5f9}.payables-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.payables-heading h2,.payables-heading h3{margin:6px 0;font-weight:700}.payables-heading h2{font-size:24px}.payables-heading p,.payables-card p{color:#bdc9d8;font-size:13px;line-height:1.5;margin:6px 0 12px}.payables-heading small{font-size:11px;letter-spacing:.08em;color:#5eead4;font-weight:700}.payables-heading label{display:grid;gap:6px;font-size:12px;color:#cbd5e1}.payables-heading input[type=month]{padding:9px 12px;border:1px solid #465670;border-radius:9px;color:#f1f5f9;background:#101a2a;font:inherit;color-scheme:dark}.payables-quick{display:flex;gap:8px;margin:8px 0 16px}.payables-card button{border:1px solid #42617b;border-radius:8px;padding:8px 12px;color:#c4e8fb;background:#192f43;font:inherit;font-size:12px;cursor:pointer}.payables-kpis{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px}.payables-kpis>div{padding:16px;background:rgba(51,65,85,.45);border-radius:12px;display:grid;gap:6px;align-content:center}.payables-kpis small{font-size:10px;letter-spacing:.04em;color:#a9bacb}.payables-kpis strong{font-size:22px;color:#f1f5f9}.payables-kpis span{font-size:11px;color:#c3d0de}.payables-kpis .payables-main{background:linear-gradient(130deg,#164e63,#115e59)}.payables-kpis .payables-main strong{font-size:28px;color:#a7f3d0}.payables-note{padding:10px 12px;background:rgba(30,41,59,.75);border-left:3px solid #7497ba;border-radius:6px}.payables-list{display:grid}.payables-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid rgba(148,163,184,.22);padding:13px 0}.payables-row>div:first-child{flex:1;min-width:0}.payables-row strong{display:block;font-size:14px;overflow-wrap:anywhere}.payables-row small{display:block;margin-top:5px;color:#b4c4d7;font-size:11px}.payables-right{text-align:right;padding-left:8px}.payables-paid,.payables-pending{display:block;font-size:10px;margin-top:4px;color:#5eead4}.payables-pending{color:#fcd34d}.payables-toggle{display:flex!important;align-items:center;gap:6px}.payables-card details summary{cursor:pointer;color:#cbd5e1;padding:10px 0;font-size:13px}.payables-link{margin-top:6px}@media(max-width:650px){.payables-card{padding:15px}.payables-kpis{grid-template-columns:1fr 1fr}.payables-main{grid-column:span 2}.payables-kpis strong{font-size:19px}.payables-row{gap:8px}.payables-card button{padding:8px}.payables-heading h2{font-size:22px}}
 
 .payables-group{margin-top:18px}.payables-group .payables-heading{padding:10px 0}.payables-group h4{margin:0;font-size:15px;color:#e2e8f0}.payables-group .payables-heading>strong{font-size:13px;color:#fcd34d}
+
+/* Ledger dashboard: data, not decoration. Real bank data = teal; estimates = amber. */
+.payables-section{gap:18px;min-width:0}
+.payables-card{min-width:0;background:#121a2d;border-color:#2e3c55;box-shadow:0 10px 30px rgba(0,0,0,.16)}
+.payables-heading small{display:flex;align-items:center;gap:7px}
+.payables-heading h2{font-size:30px;letter-spacing:-.04em}
+.payables-heading h3{font-size:20px;letter-spacing:-.025em}
+.payables-kpis .payables-main{background:#17484a;border:1px solid #34776e}
+.payables-kpis strong,.budget-line strong,.card-limit strong,.card-months strong,.forecast-row strong{font-variant-numeric:tabular-nums}
+.payables-kpis .payables-main strong{font-size:clamp(26px,4vw,39px);letter-spacing:-.045em}
+.payables-kpis>div{min-width:0}
+.payables-card button{min-height:38px}
+.budget-line{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:12px;align-items:center;margin-top:16px;padding:14px 0;border-top:1px solid #35415a}
+.budget-line>div{display:grid;gap:4px;min-width:0}
+.budget-line small,.card-limit small,.card-end small,.bank-balance-line small{font-size:11px;color:#b6c3d7}
+.budget-line strong{font-size:16px;overflow-wrap:anywhere}
+.positive-balance{color:#77e4bb}.negative-balance{color:#f9a5a5}
+.payable-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.payables-card .pay-button{background:#1c3e3c;border-color:#387a6b;color:#b8f6dd}
+.chart-legend{display:flex;gap:14px;flex-wrap:wrap;color:#c0cce0;font-size:12px;margin:9px 0 16px}
+.chart-legend span{display:flex;align-items:center;gap:6px}.chart-legend i{height:10px;width:10px;border-radius:2px}
+.bar-fixed{background:#6478ad}.bar-parc{background:#43b4a4}
+.forecast-bars{display:grid;gap:12px}
+.forecast-row{display:grid;grid-template-columns:85px minmax(20px,1fr) minmax(102px,auto);align-items:center;text-align:left;gap:12px;color:#c9d6e8;font-size:13px}
+.forecast-row strong{text-align:right;color:#edf4ff}
+.bar-track{height:15px;background:#212c42;border-radius:5px;display:flex;overflow:hidden}
+.bar-track i{display:block;height:100%}
+.bank-sync-line{font-size:12px;color:#b5c2d6;margin:4px 0 14px}
+.bank-balance-line{display:flex;align-items:center;gap:12px;background:#1b283f;border-radius:11px;padding:14px;margin:0 0 17px}
+.bank-balance-line>div{flex:1;display:grid;gap:6px;min-width:0}.bank-balance-line strong{font-size:20px}
+.bank-balance-line>svg{color:#83e3cd}.bank-balance-line button,.card-action{display:flex;align-items:center;gap:8px}
+.overview-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.overview-bank-card{background:#18243a;border:1px solid #34435f;border-radius:13px;padding:15px;display:flex;flex-direction:column;gap:13px;min-width:0}
+.card-title{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.card-title small{font-size:10px;font-weight:700;letter-spacing:.06em;color:#8dddcf}.card-title span{display:block;font-size:11px;color:#bdc9dc;overflow-wrap:anywhere}
+.card-title h4{font-size:17px;margin:5px 0;color:#eef3ff;overflow-wrap:anywhere}
+.card-title>svg{flex-shrink:0;color:#99b9dc}
+.card-limit{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card-limit>div,.card-end>div{display:grid;gap:4px;min-width:0}
+.card-limit strong{font-size:14px;overflow-wrap:anywhere}
+.card-months{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.card-months>div{display:grid;gap:6px;background:#101b2c;border:1px solid #32405b;border-radius:8px;min-width:0;padding:8px 6px;align-content:start}
+.card-months span{font-size:11px;color:#bccbe0}.card-months strong{font-size:13px;overflow-wrap:anywhere}
+.card-months small{font-size:10px;line-height:1.25}.bank-real{color:#8ce7cb}.bank-estimate{color:#e8c37e}
+.last-bill{font-size:12px;color:#bfcbe0;border-bottom:1px solid #36435a;padding-bottom:10px}
+.card-end strong{font-size:14px;color:#f0f4fc}.card-end{display:grid;gap:10px}
+.payables-card .card-warning{color:#ffda9b;background:#443620;padding:9px;border-radius:7px;margin:0}
+.card-action{margin-top:auto;justify-content:space-between}
+@media(max-width:680px){
+ .payables-card{padding:14px}.payables-heading h2{font-size:25px}.payables-heading h3{font-size:18px}
+ .budget-line{grid-template-columns:1fr 1fr}.budget-line>div:nth-child(3){grid-column:span 2}.budget-line>button{grid-column:span 2}
+ .payables-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+ .payable-actions{grid-column:span 2;justify-content:flex-start}.payable-actions button{flex:1}
+ .payables-quick button{flex:1}
+ .forecast-row{grid-template-columns:70px minmax(16px,1fr) minmax(91px,auto);gap:7px;font-size:11px}
+ .forecast-row strong{font-size:12px}.bar-track{height:12px}
+ .overview-card-grid{grid-template-columns:minmax(0,1fr)}.bank-balance-line strong{font-size:17px}
+ .card-months strong{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){.payables-section *{scroll-behavior:auto!important;transition:none!important}}
+.dashboard-jumps{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.dashboard-jumps a{color:#c6f0eb;text-decoration:none;font-size:12px;border:1px solid #416b73;border-radius:8px;padding:10px 12px;background:#1a2d42;min-height:40px;display:flex;align-items:center}
+.dashboard-jumps a:hover{background:#29465a}
+#compromissos,#previsao,#cartoes{scroll-margin-top:14px}
+@media(max-width:680px){.dashboard-jumps a{flex:1;justify-content:center;text-align:center;font-size:11px;padding:9px 5px}}
