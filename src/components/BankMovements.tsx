@@ -3,7 +3,7 @@ import { Session } from '@supabase/supabase-js';
 import { getSupabaseClient } from '../lib/supabase';
 import { suggestCategory } from '../lib/transactions';
 
-type Row={id:string;accountId:string;account:string;date:string;description:string;amountCents:number;billPayment:boolean;kind:'BANK'|'CREDIT'};
+import {BankTransaction as Row,installmentLabel} from '../lib/purchaseInstallments';
 type CardBill={dueDate:string;closingDate:string|null;totalCents:number|null;minimumCents:number|null};
 type Summary={id:string;label:string;kind:Row['kind'];balanceCents:number|null;creditLimitCents:number|null;availableCreditLimitCents:number|null;minimumPaymentCents:number|null;dueDate:string|null;closingDate:string|null;billsAvailable:boolean;bills:CardBill[]};
 type Snapshot={month:string;transactions:Row[];accounts:Summary[];synced_at:string};
@@ -59,7 +59,7 @@ export function BankMovements(){
         <div className="import-totals"><div>Créditos em conta<strong>{money(total('BANK',false))}</strong></div><div>Débitos em conta<strong>{money(total('BANK',true))}</strong></div><div>Compras e débitos no cartão<strong>{money(total('CREDIT',true))}</strong></div></div>
         <p className="import-note">Totais separados por tipo de conta; transferências podem aparecer nos dois lados. Pagamentos de fatura identificados não entram nos totais. Categorias são sugestões.</p>
         <div className="import-list">{rows.map(r=><div className="import-row saved" key={r.accountId+':'+r.id}>
-          <div className="import-description"><strong>{r.description}</strong><small>{r.date.split('-').reverse().join('/')} · {r.account}</small><small>{r.billPayment?'Pagamento de fatura':suggestCategory(r.description,r.amountCents)}</small></div>
+          <div className="import-description"><strong>{r.description}</strong><small>{r.date.split('-').reverse().join('/')} · {r.account}</small><small>{r.billPayment?'Pagamento de fatura':suggestCategory(r.description,r.amountCents)}</small>{installmentLabel(r)&&<small>{installmentLabel(r)}</small>}</div>
           <strong className={r.amountCents<0?'import-negative':'import-positive'}>{money(r.amountCents)}</strong>
         </div>)}</div>
       </>}

@@ -22,3 +22,18 @@ test('complete snapshots stored together; only status in response',async()=>{con
 test('failed or partial connection, page error and cursor loop never overwrite',async()=>{for(const opts of [{itemStatus:'LOGIN_ERROR'},{executionStatus:'PARTIAL_SUCCESS'},{failPage:true},{loop:true}]){const{fetcher,calls}=fixture(opts);assert.equal((await createHandler({env,fetcher,clock:()=>now})(request(secret))).status,502);assert.ok(!calls.some(c=>c.url.includes('/rest/v1/')));}});
 
 test('account balance and card limits distinguish zero from unavailable; bills stay separate',()=>{const s=accountSummary({...account,type:'CREDIT',balance:149.09,creditData:{creditLimit:1000,availableCreditLimit:0,balanceDueDate:'2026-12-31T00:00:00Z'}},'Cartão fictício',[{totalAmount:350,totalAmountCurrencyCode:'BRL',dueDate:'2026-12-30',minimumPaymentAmount:25}],true);assert.equal(s.balanceCents,14909);assert.equal(s.creditLimitCents,100000);assert.equal(s.availableCreditLimitCents,0);assert.equal(s.minimumPaymentCents,null);assert.equal(s.bills[0].totalCents,35000);assert.equal(s.dueDate,'2026-12-31');assert.equal(accountSummary(account,'Conta fictícia').balanceCents,null);});
+
+test('keeps only provider installment metadata for posted card purchases',()=>{
+ const card={...account,type:'CREDIT'};
+ const purchase={...transaction,amount:99.99,creditCardMetadata:{installmentNumber:3,totalInstallments:12,cardNumber:'sensitive-not-stored'}};
+ const row=normalize(card,purchase,'2026-12');
+ assert.deepEqual(row.installment,{current:3,total:12});
+ assert.equal(row.amountCents,-9999);
+ assert.ok(!JSON.stringify(row).includes('sensitive-not-stored'));
+ assert.equal(normalize(account,purchase,'2026-12').installment,undefined);
+ assert.equal(normalize(card,{...purchase,type:'CREDIT'},'2026-12').installment,undefined);
+ assert.equal(normalize(card,{...purchase,status:'PENDING'},'2026-12'),null);
+ assert.deepEqual(normalize(card,{...purchase,creditCardMetadata:{totalInstallments:12,paymentType:'INSTALLMENT'}},'2026-12').installment,{current:null,total:12});
+ assert.deepEqual(normalize(card,{...purchase,creditCardMetadata:{installmentNumber:13,totalInstallments:12}},'2026-12').installment,{current:null,total:12});
+ assert.equal(normalize(card,{...purchase,creditCardMetadata:{installmentNumber:1,totalInstallments:1}},'2026-12').installment,undefined);
+});
