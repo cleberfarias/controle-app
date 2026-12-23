@@ -1,0 +1,61 @@
+/* Compact ledger: every item starts as a readable receipt, editing is explicit. */
+.parcel-manager{min-width:0;margin-bottom:16px}
+.parcel-heading{display:flex;gap:12px;justify-content:space-between;align-items:center;margin-bottom:15px}
+.parcel-heading small{display:flex;align-items:center;gap:6px;color:#92d9d2;font-size:10px;font-weight:700;letter-spacing:.06em}
+.parcel-heading h2{font-size:21px;letter-spacing:-.025em;line-height:1.22;margin:5px 0}
+.parcel-heading p{color:#bac7db;font-size:12px}
+.parcel-manager button{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;border:1px solid transparent;border-radius:8px;min-height:42px;padding:8px 12px;white-space:nowrap}
+.parcel-manager button:disabled{opacity:.5;cursor:not-allowed}
+.parcel-manager .parcel-primary{background:#294a58;border-color:#437a81;color:#e3f9f3}
+.parcel-manager .parcel-secondary{background:#202d46;border-color:#465773;color:#d4e3f6}
+.parcel-manager .parcel-pay{background:#173b35;border-color:#387d69;color:#a5f3d6}
+.parcel-manager .parcel-danger{background:#3a2536;border-color:#6b4251;color:#ffb3bd}
+.parcel-manager .parcel-primary:hover,.parcel-manager .parcel-secondary:hover,.parcel-manager .parcel-pay:hover{filter:brightness(1.16)}
+.parcel-totals{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:0 0 12px}
+.parcel-totals>div{min-width:0;display:grid;gap:6px;background:#172438;border:1px solid #374960;border-radius:10px;padding:12px}
+.parcel-totals>div:last-child{background:#163d3e;border-color:#36736d}
+.parcel-totals small{font-size:11px;color:#b8cbdc}
+.parcel-totals strong{font-size:clamp(19px,3vw,25px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;letter-spacing:-.03em}
+.parcel-totals>div:last-child strong{color:#9ce9d1}
+.parcel-sync{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px;padding:10px 0;border-bottom:1px solid #33425b}
+.parcel-sync>div{display:grid;gap:3px;min-width:0}.parcel-sync small{font-weight:600;font-size:12px;color:#d7e1ee}.parcel-sync span{font-size:11px;color:#9fafc8;overflow-wrap:anywhere}
+.parcel-sync button{flex-shrink:0}
+.parcel-links{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:12px;font-size:12px;color:#b6c8dc}
+.parcel-links a,.parcel-help summary{color:#a5e4d9;cursor:pointer;text-decoration:none;padding:5px 0}
+.parcel-help p{font-size:12px;line-height:1.5;color:#b6c8dc;max-width:480px;margin-top:5px}
+.parcel-list{display:grid;gap:10px}
+.parcel-list-item{border:1px solid #374761;background:#172238;border-radius:12px;padding:12px;min-width:0}
+.parcel-list-item.parcel-settled{border-color:#37665f}
+.parcel-list-item.parcel-open{border-color:#6ba9a8}
+.parcel-row-top{display:flex;gap:9px;justify-content:space-between;align-items:flex-start}
+.parcel-identity{min-width:0;flex:1}.parcel-identity h3{font-size:16px;color:#f0f4fc;line-height:1.25;margin:2px 0 5px;overflow-wrap:anywhere}.parcel-identity span{font-size:12px;color:#b2bfd3;line-height:1.35;display:block}
+.parcel-money{text-align:right;flex-shrink:0;max-width:48%;display:grid;gap:4px}
+.parcel-money small{color:#a2b4cd;font-size:10px}.parcel-money strong{color:#e8f3ff;font-size:18px;letter-spacing:-.025em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.parcel-progress{height:4px;background:#35425a;border-radius:4px;overflow:hidden;margin:9px 0 0}
+.parcel-progress span{display:block;height:100%;background:#6dd2b5}
+.parcel-meta{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:9px}
+.parcel-chip{font-size:11px;font-weight:500;padding:4px 7px;color:#bdcce1;background:#24314a;border-radius:5px;overflow-wrap:anywhere}
+.parcel-chip.verified{color:#a3e9cc;background:#21463e}.parcel-chip.estimate{color:#f0c985;background:#43392c}
+.parcel-due{display:flex;gap:4px;align-items:center;color:#acbbd1;font-size:11px}
+.parcel-actions{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-top:9px}
+.parcel-actions button{min-width:100px}.parcel-actions .paid{color:#9beed1;border-color:#42796d}
+.parcel-status{display:flex;gap:5px;align-items:center;font-size:13px;color:#c3d0e4}.parcel-status.done{color:#99e5ca}
+.parcel-editor{border-top:1px solid #475a74;padding-top:13px;margin-top:13px;min-width:0}
+.parcel-editor-heading{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.parcel-editor-heading strong{font-size:14px;color:#e3edfc}.parcel-editor-heading small{font-size:11px;color:#b2c5d7}
+.parcel-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.parcel-fields label,.parcel-field-summary{display:grid;gap:6px;min-width:0;font-size:12px;color:#c1cfe0;font-weight:500}
+.parcel-fields .parcel-full{grid-column:1/-1}
+.parcel-fields input,.parcel-fields select{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-inline-size:0;-webkit-min-logical-width:0;min-height:44px;padding:9px 10px;border:1px solid #4a5b74;border-radius:8px;background:#111c2e;color:#eaf0fc;font:inherit;font-size:16px;color-scheme:dark}
+.parcel-fields input[type=month]{appearance:none;-webkit-appearance:none;text-align:left}
+.parcel-fields input[type=month]::-webkit-date-and-time-value{text-align:left;min-width:0}
+.parcel-fields input:focus,.parcel-fields select:focus{border-color:#83c5c6;outline:2px solid #83c5c6;outline-offset:1px}
+.parcel-fields label small,.parcel-field-summary small{font-size:11px;color:#b1c0d5;font-weight:400}
+.parcel-field-summary{padding:9px 0}.parcel-field-summary strong{font-size:15px;color:#a6e4d5}
+.parcel-fields .parcel-clear{min-height:38px;justify-self:start;padding:5px 0;background:transparent;color:#b2dbef}
+.parcel-edit-footer{display:flex;justify-content:space-between;gap:8px;margin-top:14px}
+.parcel-manager .parcel-show-finished{width:100%;margin-top:11px;background:#202c40;border-color:#3c4c63;color:#c7d6e7}
+.parcel-empty{font-size:13px;color:#b7c6dc;padding:15px 0}
+#compras-cartoes{scroll-margin-top:12px}
+@media(min-width:900px){.parcel-list{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.parcel-open{grid-column:1/-1}.parcel-fields{grid-template-columns:repeat(4,minmax(0,1fr))}.parcel-fields .parcel-full{grid-column:span 2}}
+@media(max-width:700px){.parcel-heading h2{font-size:18px}.parcel-heading small{font-size:9px}.parcel-heading button{padding:8px 9px}.parcel-manager button{min-height:44px}.parcel-list-item{padding:12px}.parcel-totals>div{padding:10px}.parcel-money strong{font-size:17px}.parcel-identity span{font-size:11px}.parcel-fields{gap:11px 8px}.parcel-heading{align-items:flex-start}.parcel-actions button{flex:1}.parcel-help[open]{width:100%}}
