@@ -1,0 +1,47 @@
+/* Investment and financing use the same compact ledger as the monthly commitments. */
+.finance-simulation {min-width:0;color:#edf4ff;}
+.finance-simulation .simulation-intro{margin-bottom:12px}
+.finance-simulation .simulation-intro .parcel-heading{margin-bottom:8px}
+.simulation-warning{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border:1px solid #715d43;border-radius:8px;background:#392f27;color:#f0d39e;font-size:12px;line-height:1.55}
+.simulation-warning svg{flex-shrink:0;margin-top:1px}
+.finance-simulation .fin-subtab-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.finance-simulation .fin-subtab{justify-content:center;min-width:0;min-height:44px;flex-wrap:wrap;gap:4px;padding:7px}
+.finance-simulation .fin-subtab span{display:block}
+.finance-simulation .fin-subtab.active{background:#294a58;border:1px solid #437a81;color:#e3f9f3;box-shadow:none}
+.finance-simulation .fin-subtab:focus-visible,.finance-simulation button:focus-visible{outline:2px solid #83c5c6;outline-offset:2px}
+.finance-simulation .config-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.finance-simulation .field-3d{min-width:0}
+.finance-simulation .field-3d input,.finance-simulation .field-3d select{width:100%;max-width:100%;min-width:0;min-inline-size:0;-webkit-min-logical-width:0;min-height:44px;font-size:16px;box-sizing:border-box;color-scheme:dark}
+.finance-simulation .field-3d input[type=month]{appearance:none;-webkit-appearance:none;text-align:left}
+.finance-simulation .field-3d input[type=month]::-webkit-date-and-time-value{text-align:left;min-width:0}
+.finance-simulation .field-3d:has(input[type=month]){grid-column:span 2}
+.finance-simulation .resumo-row{gap:12px;align-items:start}
+.finance-simulation .resumo-row>span{min-width:0;overflow-wrap:anywhere}
+.finance-simulation .resumo-row>span:last-child{text-align:right;flex:0 1 auto;font-variant-numeric:tabular-nums;font-weight:600}
+.finance-simulation .resumo-total>span:last-child{font-size:clamp(16px,3vw,22px)}
+.finance-simulation .simulation-section{padding-top:15px;margin-top:15px;border-top:1px solid #34435f}
+.finance-simulation .simulation-section h3{display:flex;align-items:center;gap:7px;font-size:15px;font-weight:600;margin:0 0 5px;color:#edf4ff}
+.simulation-note{color:#b2bfd3;line-height:1.5;font-size:12px;margin:10px 0 2px}
+.simulation-margin{display:flex;justify-content:space-between;align-items:center}
+.simulation-margin strong{font-variant-numeric:tabular-nums}
+.simulation-margin .positive{color:#9ce9d1}.simulation-margin .caution{color:#e8c37e}.simulation-margin .negative{color:#f1a6b1}
+.finance-simulation .parcel-progress .positive{background:#6dd2b5}.finance-simulation .parcel-progress .caution{background:#e8c37e}.finance-simulation .parcel-progress .negative{background:#f1a6b1}
+.finance-simulation .simulation-history{overflow-x:auto;max-width:100%;min-width:0}
+.finance-simulation .simulation-history table{white-space:nowrap}
+.finance-simulation .simulation-history td{font-variant-numeric:tabular-nums}
+.finance-simulation .fin-hist-nav .btn-nav{min-width:42px;min-height:42px}
+.finance-simulation .fin-hist-select{min-height:42px;max-width:100%;color-scheme:dark}
+.finance-simulation button:disabled{opacity:.55;cursor:not-allowed}
+.simulation-button{display:inline-flex;align-items:center;gap:6px;justify-content:center;min-height:44px;border:1px solid #437a81;border-radius:8px;background:#294a58;color:#e3f9f3;padding:9px 12px;font-size:13px;font-weight:600;cursor:pointer;margin-top:10px}
+.simulation-remove-confirm{padding:10px;border:1px solid #6b4251;border-radius:8px;margin-top:10px;color:#ffb3bd;font-size:13px}
+.simulation-remove-confirm p{margin:0}
+@media(max-width:700px){
+  .finance-simulation .config-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .finance-simulation .sim-status{padding:12px}
+  .finance-simulation .sim-status-item{align-items:flex-start;line-height:1.4}
+  .finance-simulation .sim-status-item svg{flex-shrink:0}
+  .finance-simulation .sim-result-card{padding:12px}
+  .finance-simulation .fin-subtab-bar{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .finance-simulation .resumo-row{font-size:12px}
+  .finance-simulation .resumo-row>span:last-child{max-width:50%}
+}

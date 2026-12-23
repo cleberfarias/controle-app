@@ -4,7 +4,6 @@ import { DollarSign, Cloud, CloudOff, Loader2 } from 'lucide-react';
 import { useBankBills } from './hooks/useBankBills';
 import { defaultPlanningMonth } from './lib/payables';
 import { useFinanceData } from './hooks/useFinanceData';
-import { SummaryCards } from './components/SummaryCards';
 import { ConfigSection } from './components/ConfigSection';
 import { TabBar, TabId } from './components/TabBar';
 import { ContasFixas } from './components/ContasFixas';
@@ -111,7 +110,6 @@ export function AppContent() {
         <TabBar activeTab={activeTab} setActiveTab={setActiveTab} />
         {activeTab!=='pay'&&<div className="month-toolbar"><label>Mês de trabalho <input type="month" aria-label="Mês de trabalho" value={mes} onChange={e=>e.target.value&&updateConfig({mes:e.target.value})}/></label><button onClick={()=>setConfigOpen(v=>!v)} aria-expanded={configOpen}>{configOpen?'Ocultar orçamento':'Editar orçamento'}</button></div>}
         {configOpen&&<ConfigSection state={state} updateConfig={updateConfig} />}
-        {activeTab==='inv'&&<SummaryCards entrada={computed.entrada} totGast={computed.totGast} invest={computed.invest} passar={computed.passar} poupancaTotal={computed.poupancaTotal} totRec={computed.totRec}/>}
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}

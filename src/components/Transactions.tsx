@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ChevronDown, ChevronUp, FileUp, Search } from 'lucide-react';
 import { categories, Category, duplicateStatus, mergeTransactions, parseStatement, Source, totals, Transaction } from '../lib/transactions';
 import './Transactions.css';
 import { BankMovements } from './BankMovements';
@@ -32,6 +33,8 @@ export function Transactions() {
   const [feedback,setFeedback]=useState('');
   const [busy,setBusy]=useState(false);
   const [month,setMonth]=useState('');
+  const [manualOpen,setManualOpen]=useState(false);
+  const [search,setSearch]=useState('');
   useEffect(()=>{
     const update=()=>{try{setLedger(loadLedger());setStorageError('');}catch(e){setStorageError(e instanceof Error?e.message:'Falha ao ler armazenamento.');}};
     update();window.addEventListener('storage',update);
@@ -84,20 +87,23 @@ export function Transactions() {
     const blob=new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);
     const anchor=document.createElement('a');anchor.href=url;anchor.download='movimentacoes.csv';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  const filtered=month?ledger.filter(t=>t.date.startsWith(month)):ledger;
+  const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const monthly=month?ledger.filter(t=>t.date.startsWith(month)):ledger;
+  const filtered=monthly.filter(t=>!search.trim()||normalize([t.description,t.account,t.category].join(' ')).includes(normalize(search.trim())));
   const total=totals(filtered);const selected=preview.filter(p=>p.selected&&p.duplicate!=='exact').length;
   return <section className="import-ledger" aria-label="Movimentações importadas">
     <BankMovements />
     <div className="import-card">
-      <div className="import-kicker">CONTROLE DE MOVIMENTAÇÕES</div>
-      <h2>Extratos e cartões</h2>
-      <p>Importe seu arquivo OFX ou CSV, revise as categorias sugeridas e confirme os lançamentos. Nesta versão, os registros ficam neste aparelho; as contas fixas, parceladas, salário e registros na nuvem existentes não são alterados.</p>
-      <p className="import-note">Use o mesmo identificador para extratos da mesma conta. Não inclua número da conta ou senha. Para CSV, use Data, Descrição, Valor e ID (opcional). Valores positivos são entradas por padrão; selecione a inversão para faturas que trazem compras positivas.</p>
+      <div className="movement-title"><div><div className="import-kicker"><FileUp size={14}/> IMPORTAÇÃO MANUAL · NESTE APARELHO</div><h2>Importar extrato manual</h2><p>Alternativa para contas sem conexão bancária. Registros separados dos bancos conectados.</p></div>
+      <button type="button" className="movement-refresh" aria-label={manualOpen?"Recolher importação manual":"Abrir importação manual"} aria-expanded={manualOpen} aria-controls="manual-import-form" onClick={()=>setManualOpen(v=>!v)}>{manualOpen?<ChevronUp size={16}/>:<ChevronDown size={16}/>} {manualOpen?'Recolher':'Abrir'}</button></div>
       {storageError&&<p role="alert" className="import-error">{storageError}</p>}
+      <div id="manual-import-form" hidden={!manualOpen}>
+      <details className="movement-info"><summary>Regras do arquivo OFX ou CSV</summary><p>Use o mesmo identificador para extratos da mesma conta. Não inclua número da conta ou senha. Para CSV, use Data, Descrição, Valor e ID (opcional). Valores positivos são entradas por padrão; selecione a inversão para faturas que trazem compras positivas.</p></details>
       <div className="import-fields">
         <label>Conta ou cartão<input value={account} disabled={busy} onChange={e=>{setAccount(e.target.value);resetPreview();}} placeholder="Ex.: Itaú cartão" maxLength={100}/></label>
         <label>Sinal de valores CSV<select value={sign} disabled={busy} onChange={e=>{setSign(e.target.value);resetPreview();}}><option value="standard">Positivo = entrada</option><option value="invert">Positivo = despesa (fatura)</option></select></label>
         <label className="import-file">Arquivo OFX ou CSV<input type="file" accept=".ofx,.csv,text/csv,application/x-ofx" disabled={busy||!!storageError||!account.trim()} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void onFile(file);}} /></label>
+      </div>
       </div>
       {busy&&<p role="status">Lendo arquivo neste aparelho…</p>}
       {feedback&&<p role="status" className="import-note">{feedback}</p>}
@@ -114,9 +120,10 @@ export function Transactions() {
       <div className="import-actions"><button type="button" className="import-primary" onClick={approve} disabled={!selected||!!storageError}>Confirmar {selected} lançamento(s)</button><button type="button" onClick={resetPreview}>Cancelar</button></div>
     </div>}
     <div className="import-card">
-      <div className="import-header"><div><h3>Lançamentos confirmados</h3><p>Registros deste aparelho. Não incluídos nos totais de contas planejadas, para evitar dupla contagem.</p></div><button type="button" disabled={!ledger.length} onClick={exportCSV}>Exportar CSV</button></div>
-      <label className="import-filter">Filtrar mês<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>
-      <div className="import-totals"><div>Entradas<strong className="import-positive">{money(total.income)}</strong></div><div>Despesas<strong className="import-negative">{money(total.expense)}</strong></div><div>Transferências líquidas<strong>{money(total.transfers)}</strong></div></div>
+      <div className="movement-title"><div><div className="import-kicker">EXTRATOS MANUAIS · SOMENTE NESTE APARELHO</div><h3>Lançamentos confirmados</h3><p>Fora do planejamento de contas e dos totais bancários, para evitar dupla contagem.</p></div><button type="button" disabled={!ledger.length} onClick={exportCSV}>Exportar CSV</button></div>
+      {!!ledger.length&&<div className="movement-filters manual-filters"><label>Filtrar mês<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label><label className="movement-search">Buscar lançamentos manuais<span><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Descrição, conta, categoria..."/></span></label></div>}
+      {!!ledger.length&&<div className="movement-filter-status"><span>{filtered.length} de {ledger.length} lançamento(s)</span>{(month||search)&&<button type="button" onClick={()=>{setMonth('');setSearch('');}}>Limpar filtros</button>}</div>}
+      <div className="movement-caption">Totais dos lançamentos manuais exibidos</div><div className="import-totals"><div>Entradas<strong className="import-positive">{money(total.income)}</strong></div><div>Despesas<strong className="import-negative">{money(total.expense)}</strong></div><div>Transferências líquidas<strong>{money(total.transfers)}</strong></div></div>
       {!filtered.length?<p className="import-empty">Nenhuma movimentação confirmada neste período.</p>:<div className="import-list">{filtered.map(t=><div className="import-row saved" key={t.key}>
         <div className="import-description"><strong>{t.description}</strong><small>{dateLabel(t.date)} · {t.account}</small></div>
         <strong className={t.amountCents<0?'import-negative':'import-positive'}>{money(t.amountCents)}</strong>

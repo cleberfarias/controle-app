@@ -1,8 +1,9 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import { TrendingUp, PiggyBank } from 'lucide-react';
 import { GlassCard } from './GlassCard';
 import { fmt } from '../hooks/useFinanceData';
+import './Parceladas.css';
+import './FinanceSimulation.css';
 
 interface Props {
   entrada: number;
@@ -16,116 +17,42 @@ interface Props {
 }
 
 export const Investimento: React.FC<Props> = ({ entrada, invest, totFix, totParc, poupanca, poupancaTotal, passar, saudePct }) => {
-  const barColor = saudePct >= 30 ? '#10b981' : saudePct >= 10 ? '#f59e0b' : '#ef4444';
-  const msgs = [
-    'Atencao: sobra muito pouca margem!',
-    'Financas apertadas, mas controladas.',
-    'Boa margem de folga no mes.',
-    'Excelente! Voce tem otima sobra mensal.',
-  ];
-  const msg = saudePct >= 40 ? msgs[3] : saudePct >= 20 ? msgs[2] : saudePct >= 5 ? msgs[1] : msgs[0];
+  const msg = entrada <= 0 ? 'Informe sua renda no orçamento para calcular a margem.' :
+    saudePct >= 40 ? 'Ótima sobra mensal prevista.' :
+    saudePct >= 20 ? 'Boa margem de folga no mês.' :
+    saudePct >= 5 ? 'Orçamento com pouca folga.' :
+    'Atenção: margem de folga muito pequena.';
+  const tone = saudePct >= 30 ? 'positive' : saudePct >= 10 ? 'caution' : 'negative';
+  const margin = Math.min(100, Math.max(0, saudePct));
 
   return (
-    <div>
-      <div className="invest-grid">
-        <GlassCard delay={0.1} className="invest-card">
-          <div className="invest-icon" style={{ background: 'rgba(139,92,246,0.12)' }}>
-            <TrendingUp size={24} color="#8b5cf6" />
-          </div>
-          <div className="invest-label">Guardar no mes</div>
-          <div className="invest-value" style={{ color: '#8b5cf6' }}>{fmt(invest)}</div>
-        </GlassCard>
-
-        <GlassCard delay={0.2} className="invest-card">
-          <div className="invest-icon" style={{ background: 'rgba(59,130,246,0.12)' }}>
-            <PiggyBank size={24} color="#3b82f6" />
-          </div>
-          <div className="invest-label">Poupanca atual</div>
-          <div className="invest-value" style={{ color: '#3b82f6' }}>{fmt(poupanca)}</div>
-        </GlassCard>
-
-        <GlassCard delay={0.3} className="invest-card">
-          <div className="invest-icon" style={{ background: 'rgba(16,185,129,0.12)' }}>
-            <PiggyBank size={24} color="#10b981" />
-          </div>
-          <div className="invest-label">Poupanca + investimento</div>
-          <div className="invest-value" style={{ color: '#10b981' }}>{fmt(poupancaTotal)}</div>
-        </GlassCard>
+    <GlassCard hover3d={false} delay={0.1} className="parcel-manager finance-simulation investment-ledger">
+      <div className="parcel-heading">
+        <div><small><PiggyBank size={15}/> MINHA RESERVA</small><h2>Investimento</h2><p>Planejamento mensal · valores do orçamento</p></div>
       </div>
-
-      <GlassCard delay={0.4} hover3d={false} className="resumo-section">
-        <div className="section-header">
-          <div className="section-title">
-            <TrendingUp size={18} /> Resumo financeiro
-          </div>
+      <div className="parcel-totals">
+        <div><small>Guardar no mês</small><strong>{fmt(invest)}</strong></div>
+        <div><small>Reserva projetada</small><strong>{fmt(poupancaTotal)}</strong><small>Se o aporte for realizado</small></div>
+      </div>
+      <div className="simulation-ledger">
+        <div className="resumo-row"><span>Poupança atual (informada)</span><span>{fmt(poupanca)}</span></div>
+      </div>
+      <section className="simulation-section">
+        <h3><TrendingUp size={17}/> Composição do mês</h3>
+        <div className="simulation-ledger">
+          <div className="resumo-row"><span>Salário + benefício + comissão</span><span>{fmt(entrada)}</span></div>
+          <div className="resumo-row"><span>(−) Contas fixas</span><span>{fmt(totFix)}</span></div>
+          <div className="resumo-row"><span>(−) Parceladas / divididas</span><span>{fmt(totParc)}</span></div>
+          <div className="resumo-row"><span>(−) Guardar no mês</span><span>{fmt(invest)}</span></div>
+          <div className="resumo-row resumo-total"><span>Sobra prevista para o mês</span><span className={passar < 0 ? 'val-red' : 'val-amber'}>{fmt(passar)}</span></div>
         </div>
-
-        <div className="resumo-table">
-          <div className="resumo-row">
-            <span>Salario + beneficio + comissao</span>
-            <span className="val-green">{fmt(entrada)}</span>
-          </div>
-          <div className="resumo-row">
-            <span>(-) Contas fixas</span>
-            <span className="val-red">{fmt(totFix)}</span>
-          </div>
-          <div className="resumo-row">
-            <span>(-) Parceladas/divididas</span>
-            <span className="val-red">{fmt(totParc)}</span>
-          </div>
-          <div className="resumo-row">
-            <span>(-) Guardar no mes</span>
-            <span className="val-purple">{fmt(invest)}</span>
-          </div>
-          <div className="resumo-row resumo-total">
-            <span>Para passar o mes</span>
-            <motion.span
-              className="val-amber total-big"
-              key={passar}
-              initial={{ scale: 1.2 }}
-              animate={{ scale: 1 }}
-            >
-              {fmt(passar)}
-            </motion.span>
-          </div>
-        </div>
-
-        <div className="resumo-row" style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-          <span style={{ color: 'var(--text-secondary)', fontSize: 13 }}>Poupanca atual (isolado)</span>
-          <span className="val-blue">{fmt(poupanca)}</span>
-        </div>
-
-        <div className="health-section">
-          <div className="health-header">
-            <span>Saude financeira</span>
-            <motion.span
-              key={saudePct}
-              initial={{ scale: 1.3 }}
-              animate={{ scale: 1 }}
-              style={{ fontWeight: 600, color: barColor }}
-            >
-              {saudePct}%
-            </motion.span>
-          </div>
-          <div className="health-bar-bg">
-            <motion.div
-              className="health-bar-fill"
-              initial={{ width: 0 }}
-              animate={{ width: `${saudePct}%` }}
-              transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-              style={{ background: `linear-gradient(90deg, ${barColor}, ${barColor}88)` }}
-            />
-          </div>
-          <motion.p
-            className="health-msg"
-            key={msg}
-            initial={{ opacity: 0, y: 5 }}
-            animate={{ opacity: 1, y: 0 }}
-          >
-            {msg}
-          </motion.p>
-        </div>
-      </GlassCard>
-    </div>
+      </section>
+      <section className="simulation-section">
+        <div className="simulation-margin"><h3>Margem de folga</h3><strong className={tone}>{entrada > 0 ? saudePct+'%' : '—'}</strong></div>
+        {entrada > 0 && <div className="parcel-progress" role="progressbar" aria-label="Margem de folga calculada" aria-valuemin={0} aria-valuemax={100} aria-valuenow={margin}><span className={tone} style={{width:margin+'%'}}/></div>}
+        <p className="simulation-note">{msg}</p>
+        <p className="simulation-note">Esta projeção não realiza aportes nem altera seu saldo bancário. Para mudar o valor a guardar ou a reserva, edite o orçamento.</p>
+      </section>
+    </GlassCard>
   );
 };
