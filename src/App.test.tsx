@@ -1,9 +1,10 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import App from './App';
 
-test('renders learn react link', () => {
+test('opens the existing financial control and exposes the movements tab', async () => {
   render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+  expect(screen.getByText('Controle Financeiro')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Movimentações'}));
+  expect(await screen.findByRole('heading',{name:'Extratos e cartões'})).toBeInTheDocument();
 });
