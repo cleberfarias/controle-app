@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { DollarSign, Cloud, CloudOff, Loader2 } from 'lucide-react';
 import { useBankBills } from './hooks/useBankBills';
@@ -48,6 +48,7 @@ export function AppContent() {
   const updateBudget=(partial:Partial<AppState>)=>{const {mes:nextMonth,...financial}=partial;if(nextMonth)setWorkingMonth(nextMonth);if(Object.keys(financial).length)updateConfig(financial);};
 
   const mesLabel = getMesLabel(mes);
+  useEffect(()=>{if(new URLSearchParams(window.location.search).get('resumo')==='diario'){const id=window.setTimeout(()=>document.getElementById('resumo-diario')?.scrollIntoView?.({block:'start',behavior:'auto'}),400);return()=>window.clearTimeout(id);}},[]);
 
   return (
     <div>

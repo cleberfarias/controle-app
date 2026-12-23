@@ -1,3 +1,23 @@
 {
-  "crons": [{"path":"/api/bank-sync","schedule":"0 12 * * *"}]
+  "crons": [
+    {
+      "path": "/api/bank-sync",
+      "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/daily-notification",
+      "schedule": "0 14 * * *"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/push-sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
+  ]
 }

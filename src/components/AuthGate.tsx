@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Session } from '@supabase/supabase-js';
 import { getSupabaseClient } from '../lib/supabase';
 import './AuthGate.css';
+import {disablePushOnLogout} from '../lib/pushClient';
 
 export function AuthGate({ children }: {children: React.ReactNode}) {
   const db = getSupabaseClient();
@@ -51,6 +52,7 @@ export function AuthGate({ children }: {children: React.ReactNode}) {
   }
   async function logout(){
     setOwner(null);setSession(null);setChecking(false);setError('');
+    try{await disablePushOnLogout();}catch{}
     try{const result=await db?.auth.signOut({scope:'local'});if(result?.error)throw Error();}
     catch{setError('A sessão não foi encerrada corretamente. Feche o navegador se estiver em um dispositivo compartilhado.');}
   }
