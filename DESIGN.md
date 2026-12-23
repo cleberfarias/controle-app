@@ -3,3 +3,5 @@ Personal finance, Brazilian Portuguese, mobile and desktop. Prioritize what I ow
 Canonical runtime: App.css shell/edit forms, Payables.css overview, Transactions.css movement surfaces. Mobile navigation retains labels; editing tables become labelled row cards, touch controls >= 40px, no page-wide horizontal scrolling. Dense financing schedules may scroll inside their own table.
 
 Parceladas uses a compact ledger list (name, amount, type/progress, source and status). One expandable account editor at a time reveals form details. On small screens date controls get the full row. Preserve separate paid action and deliberate deletion. Runtime: Parceladas.css.
+
+Contas fixas follows the same compact ledger as Parceladas, reusing its visual controls. Show monthly planned, remaining and recorded-paid amounts, due dates, estimates and missing values. Future accounts remain accessible but outside monthly totals; edit only one account at a time.
