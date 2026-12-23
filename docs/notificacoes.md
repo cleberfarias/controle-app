@@ -1,0 +1,11 @@
+# Resumo diário e Web Push
+O painel mostra transações importadas do dia anterior no horário de Brasília. Entradas e saídas bancárias podem incluir transferências; não são receita/despesa contábil. Compras de cartão são separadas e pagamentos identificados de fatura não entram nas saídas sem fatura. O líquido bancário considera pagamentos identificados, sem misturar compras no cartão. Não equivale a saldo do banco.
+ 
+## Ativação
+No iPhone, Safari → Compartilhar → Adicionar à Tela de Início → abrir Controle Financeiro → entrar → Resumo diário → Avisos → Ativar neste aparelho. Conceder permissão do sistema e usar Enviar teste. Em navegadores compatíveis, a instalação pode não ser necessária. Valores na notificação são opcionais e desativados inicialmente; a tela bloqueada pode mostrá-los quando o proprietário optar.
+ 
+## Servidor
+- Web Push padrão, VAPID gerado uma única vez e armazenado na tabela privada ao servidor. Nenhuma chave nova no Vercel ou no frontend, nenhuma conta Apple Developer. O service role existente acessa as tabelas; anon/authenticated não têm privilégios. RLS ativado e forçado. O endpoint valida o token da sessão, proprietário configurado e allowlist. Endpoints de push aceitam apenas hosts HTTPS de provedores conhecidos e chaves no formato esperado.
+- `supabase/manual/push_notifications.sql` é exclusivamente aditivo. `/api/push-subscription` gerencia preferências por aparelho, pedido de teste limitado a um por minuto. `/api/daily-notification` usa o CRON_SECRET existente, executa diariamente às 14h UTC (11h–12h Brasília no plano Hobby, depois da integração das 9h–10h). Processa no máximo 10 aparelhos, envia apenas para dispositivos inscritos. Claim atômico por dia evita repetição; 404/410 removem assinatura expirada. Não envia valores antigos se a importação do dia falhar. Registra aceitação pelo serviço, não confirmação de recebimento; o usuário confirma recebimento.
+- Worker não armazena conteúdo financeiro, não faz cache de páginas nem possui acesso à sessão de autenticação. Ao tocar, abre a visão geral no resumo diário. Sair da conta tenta cancelar a assinatura do dispositivo local.
+- Sem plano pago adicional, respeitando limites do Vercel Hobby e Supabase. Nenhum pagamento ou alteração no fluxo bancário.

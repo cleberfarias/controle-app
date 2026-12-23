@@ -4,6 +4,7 @@ import {BankBills} from '../lib/bankBills';
 import {defaultPlanningMonth,getPayables,monthAt,payablesTotals} from '../lib/payables';
 import {FinanceForecast,CardOverview} from './FinanceOverview';
 import {TabId} from './TabBar';
+import {DailyDigest} from './DailyDigest';
 import './Payables.css';
 const money=(cents:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(cents/100);
 const dateLabel=(s:string|null)=>s?s.split('-').reverse().join('/'):'Sem vencimento cadastrado';
@@ -28,6 +29,7 @@ export function Payables({state,onOpenTab,bank,onTogglePaid,onOpenConfig,selecte
     <p className="payables-note">Contas fixas + parceladas, sem duplicar faturas. Financiamento é apenas simulação.</p>
     <nav className="dashboard-jumps" aria-label="Atalhos do painel"><a href="#compromissos">Contas a pagar ↓</a><a href="#previsao">Próximos meses ↓</a><a href="#cartoes">Cartões e faturas ↓</a></nav>
     </div>
+    <DailyDigest bank={bank}/>
     <div id="compromissos" className="payables-card"><div className="payables-heading"><div><h3>Compromissos cadastrados</h3><p>Os vencimentos ausentes aparecem como não cadastrados.</p></div><label className="payables-toggle"><input type="checkbox" checked={showPaid} onChange={e=>setShowPaid(e.target.checked)}/>Mostrar pagos</label></div>
     {(['fixas','parc'] as const).map(kind=>{const group=items.filter(i=>i.kind===kind);const visible=group.filter(i=>showPaid||!i.paid);const sum=payablesTotals(group);return <div key={kind} className="payables-group"><div className="payables-heading"><h4>{kind==='fixas'?'Contas fixas':'Parceladas'}</h4><strong>{money(sum.pending)} pendente</strong></div>
     <div className="payables-list">{visible.map(i=><div className="payables-row" key={i.key}><div><strong>{i.label}</strong><small>{sourceLabel[i.kind]} · {i.due?dateLabel(i.due):'Sem vencimento cadastrado'}{i.bankSource==='bank'?' · fatura do banco':i.bankSource==='estimate'?' · estimativa (aguardando fatura)':i.estimated?' · estimativa':''}</small></div><div className="payables-right"><strong>{i.amountCents===0&&i.bankSource!=='bank'?'Valor não informado':money(i.amountCents)}</strong><span className={i.paid?'payables-paid':'payables-pending'}>{i.paid?'Pago':'Pendente no cadastro'}</span></div><div className="payable-actions">{onTogglePaid&&<button type="button" className={i.paid?'':'pay-button'} disabled={i.amountCents===0&&i.bankSource!=='bank'} onClick={()=>onTogglePaid(i.kind,Number(i.key.split('-')[1]),!i.paid,month)}>{i.paid?'Desmarcar':'Marcar pago'}</button>}<button type="button" onClick={()=>onOpenTab(i.kind,month)}>Ver cadastro</button></div></div>)}</div>{!visible.length&&<p>{group.length?'Nenhum pendente.':'Nenhum compromisso cadastrado.'}</p>}</div>;})}
