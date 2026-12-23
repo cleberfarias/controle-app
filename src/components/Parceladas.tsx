@@ -3,6 +3,7 @@ import { Plus, CreditCard, Pencil, Check, ChevronUp, RefreshCw, Trash2, Calendar
 import { GlassCard } from './GlassCard';
 import { BankBills, resolveParcelAmount } from '../lib/bankBills';
 import { Parcelada } from '../types';
+import { asCents } from '../lib/payables';
 import { fmt, isPago, isParcAtiva, isParcFutura, parcPagasAte, parcBaseFromPagas } from '../hooks/useFinanceData';
 import './Parceladas.css';
 
@@ -26,8 +27,8 @@ export const Parceladas:React.FC<Props>=({parcs,mes,addParc,removeParc,updatePar
  const editorRef=useRef<HTMLDivElement|null>(null);
  const scrollNew=useRef(false);
  const active=parcs.filter(c=>isParcAtiva(c,mes));
- const total=active.reduce((s,c)=>s+resolveParcelAmount(c,mes,bank.latest).share,0);
- const pending=active.filter(c=>!isPago(c,mes)).reduce((s,c)=>s+resolveParcelAmount(c,mes,bank.latest).share,0);
+ const total=active.reduce((s,c)=>s+asCents(resolveParcelAmount(c,mes,bank.latest).share),0)/100;
+ const pending=active.filter(c=>!isPago(c,mes)).reduce((s,c)=>s+asCents(resolveParcelAmount(c,mes,bank.latest).share),0)/100;
  const cards=(bank.latest?.accounts||[]).filter(a=>a.kind==='CREDIT');
  const finished=parcs.filter(c=>!isParcAtiva(c,mes)&&!isParcFutura(c,mes));
  const visible=parcs.filter(c=>showFinished||!finished.some(f=>f.id===c.id)||editing===c.id);

@@ -9,8 +9,10 @@ const money=(cents:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',curr
 const dateLabel=(s:string|null)=>s?s.split('-').reverse().join('/'):'Sem vencimento cadastrado';
 const monthLabel=(m:string)=>m?new Date(`${m}-15T12:00:00`).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}):'';
 const sourceLabel={fixas:'Conta fixa',parc:'Parcela/compromisso'};
-export function Payables({state,onOpenTab,bank,onTogglePaid,onOpenConfig}:{state:AppState;onOpenTab:(t:TabId,m?:string)=>void;bank:BankBills;onTogglePaid?:(kind:'fixas'|'parc',id:number,paid:boolean,month:string)=>void;onOpenConfig?:()=>void}){
-  const [month,setMonth]=useState(defaultPlanningMonth);
+export function Payables({state,onOpenTab,bank,onTogglePaid,onOpenConfig,selectedMonth,onMonthChange}:{state:AppState;onOpenTab:(t:TabId,m?:string)=>void;bank:BankBills;onTogglePaid?:(kind:'fixas'|'parc',id:number,paid:boolean,month:string)=>void;onOpenConfig?:()=>void;selectedMonth?:string;onMonthChange?:(month:string)=>void}){
+  const [localMonth,setLocalMonth]=useState(defaultPlanningMonth);
+  const month=selectedMonth||localMonth;
+  const setMonth=(next:string)=>{if(onMonthChange)onMonthChange(next);else setLocalMonth(next);};
   const {latest}=bank;
   const [showPaid,setShowPaid]=useState(false);
   const items=useMemo(()=>getPayables(state,month,latest),[state,month,latest]);
