@@ -1,4 +1,5 @@
--- Apply only after verifying the correct project and backing up existing data.
+-- Already applied in this production project by the owner-only migration.
+-- For a fresh environment, create finance_owner_access and first verify owner identity.
 -- This table is separate from finance_data. No changes to legacy records/policies.
 begin;
 create table if not exists public.bank_monthly_snapshots (
@@ -13,5 +14,5 @@ alter table public.bank_monthly_snapshots force row level security;
 revoke all on public.bank_monthly_snapshots from public, anon, authenticated;
 grant select on public.bank_monthly_snapshots to authenticated;
 grant select, insert, update on public.bank_monthly_snapshots to service_role;
-create policy bank_snapshot_owner_select on public.bank_monthly_snapshots for select to authenticated using ((select auth.uid()) = user_id);
+create policy bank_snapshot_owner_select on public.bank_monthly_snapshots for select to authenticated using ((select auth.uid()) = user_id and exists (select 1 from public.finance_owner_access a where a.user_id=(select auth.uid())));
 commit;
