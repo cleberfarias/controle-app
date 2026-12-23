@@ -43,7 +43,7 @@ const subTabs: { id: SubTab; label: string; icon: React.FC<any> }[] = [
   { id: 'simulador', label: 'Simulador', icon: Calculator },
 ];
 
-function gerarSchedule(fin: FinanciamentoConfig, finPagas: Record<number, boolean>, finAmorts: AmortizacaoExtra[]): ScheduleItem[] {
+export function gerarSchedule(fin: FinanciamentoConfig, finPagas: Record<number, boolean>, finAmorts: AmortizacaoExtra[]): ScheduleItem[] {
   if (!fin.valorFinanciado || !fin.prazo || !fin.jurosMensal) return [];
   const r = fin.jurosMensal / 100;
   const n = fin.prazo;
