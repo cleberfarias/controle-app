@@ -2,7 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { ListChecks, CreditCard, Inbox, TrendingUp, FileBarChart, Home, ArrowLeftRight } from 'lucide-react';
 
-export type TabId = 'fixas' | 'parc' | 'rec' | 'inv' | 'fin' | 'rel' | 'mov';
+export type TabId = 'fixas' | 'parc' | 'rec' | 'inv' | 'fin' | 'rel' | 'mov' | 'pay';
 
 interface Props {
   activeTab: TabId;
@@ -10,6 +10,7 @@ interface Props {
 }
 
 const tabs: { id: TabId; label: string; icon: React.FC<any> }[] = [
+  { id: 'pay', label: 'A pagar', icon: ListChecks },
   { id: 'fixas', label: 'Contas fixas', icon: ListChecks },
   { id: 'parc', label: 'Parceladas', icon: CreditCard },
   { id: 'rec', label: 'A receber', icon: Inbox },

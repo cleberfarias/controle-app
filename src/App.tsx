@@ -12,6 +12,7 @@ import { Investimento } from './components/Investimento';
 import { Relatorio } from './components/Relatorio';
 import { Financiamento } from './components/Financiamento';
 import { Transactions } from './components/Transactions';
+import { Payables } from './components/Payables';
 import './App.css';
 import { AuthGate } from './components/AuthGate';
 
@@ -36,7 +37,7 @@ export function AppContent() {
     computed,
   } = useFinanceData();
 
-  const [activeTab, setActiveTab] = useState<TabId>('fixas');
+  const [activeTab, setActiveTab] = useState<TabId>('pay');
 
   const mesLabel = getMesLabel(mes);
 
@@ -64,7 +65,7 @@ export function AppContent() {
         </motion.div>
         <div style={{ flex: 1 }}>
           <div className="header-title">Controle Financeiro</div>
-          <div className="header-sub">{mesLabel}</div>
+          <div className="header-sub">{activeTab==='pay'?'Planejamento mensal':mesLabel}</div>
         </div>
         <button
           type="button"
@@ -101,6 +102,7 @@ export function AppContent() {
       )}
 
       <main className="app-content">
+        {activeTab!=='pay'&&<>
         <SummaryCards
           entrada={computed.entrada}
           totGast={computed.totGast}
@@ -111,6 +113,7 @@ export function AppContent() {
         />
 
         <ConfigSection state={state} updateConfig={updateConfig} />
+        </>}
 
         <TabBar activeTab={activeTab} setActiveTab={setActiveTab} />
 
@@ -122,6 +125,7 @@ export function AppContent() {
             exit={{ opacity: 0, y: -10, scale: 0.98 }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
           >
+            {activeTab === 'pay' && <Payables state={state} onOpenTab={setActiveTab} />}
             {activeTab === 'fixas' && (
               <ContasFixas
                 fixas={state.fixas}
