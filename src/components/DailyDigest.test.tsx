@@ -62,3 +62,10 @@ test('shared C6 charges never leak into the personal notification summary',()=>{
  expect(screen.getByText('Compras no cartão').parentElement).toHaveTextContent(/15,00/);
  expect(screen.queryByText(/999,99/)).not.toBeInTheDocument();
 });
+
+test('fresh collection and unconfirmed source shows a partial-data warning',()=>{
+ (client.supportsPush as jest.Mock).mockReturnValue(false);
+ const data=fixture();data.latest={...data.latest!,primary_provider_synced_at:null};
+ render(<DailyDigest bank={data}/>);
+ expect(screen.getByText(/valores importados podem estar incompletos/)).toBeInTheDocument();
+});

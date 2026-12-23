@@ -73,11 +73,15 @@ export async function collectSnapshots({fetcher=fetch, env=process.env, now=new 
   const headers={'X-API-KEY':auth.apiKey};
   const accounts=new Map();
   const summaries=new Map();
+  // Collection time is not the upstream refresh time. If any selected item is unknown, coverage is unknown.
+  const providerUpdates=[];
   for(const itemId of itemIds){
     // Fail closed on lost consent, errors or partial pages. Never overwrite last good snapshot.
     const item=await json(fetcher,BASE+'/items/'+itemId,{headers});
     if(item.id!==itemId || item.status!=='UPDATED' || item.executionStatus!=='SUCCESS' || item.error) throw Error('item_unavailable');
     if(connectorFilter&&!connectorFilter(String(item.connector?.name||''))) throw Error('unexpected_connector');
+    const stamp=typeof item.lastUpdatedAt==='string'?Date.parse(item.lastUpdatedAt):NaN;
+    providerUpdates.push(Number.isFinite(stamp)&&stamp<=now.getTime()+60000?stamp:null);
     const page=await json(fetcher,BASE+'/accounts?'+new URLSearchParams({itemId,pageSize:'500'}),{headers});
     if(!Array.isArray(page.results) || page.totalPages>1) throw Error('accounts_page_incomplete');
     for(const a of page.results){
@@ -100,6 +104,7 @@ export async function collectSnapshots({fetcher=fetch, env=process.env, now=new 
   if(!accounts.size || accounts.size>25) throw Error('no_or_too_many_accounts');
   const rows=[];
   const periods=months(now);
+  const provider_synced_at=providerUpdates.length===itemIds.length&&providerUpdates.every(v=>v!==null)?new Date(Math.min(...providerUpdates)).toISOString():null;
   for(const month of periods){
     const [dateFrom,dateTo]=period(month);
     const entries=new Map();
@@ -117,7 +122,7 @@ export async function collectSnapshots({fetcher=fetch, env=process.env, now=new 
       if(!done)throw Error('transaction_page_limit');
     }
     if(entries.size>15000)throw Error('too_many_transactions');
-    rows.push({user_id:env.BANK_OWNER_USER_ID,month,accounts:month===periods[1]?[...summaries.values()]:[],transactions:[...entries.values()].sort((a,b)=>b.date.localeCompare(a.date)),synced_at:now.toISOString()});
+    rows.push({user_id:env.BANK_OWNER_USER_ID,month,accounts:month===periods[1]?[...summaries.values()]:[],transactions:[...entries.values()].sort((a,b)=>b.date.localeCompare(a.date)),synced_at:now.toISOString(),provider_synced_at});
   }
   return rows;
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {validSubscription,createSubscriptionHandler,createDailyHandler} from '../server/push-notifications.mjs';
 import summary from '../src/lib/dailySummary.js';
-const {previousDay,dailySummary,isFreshForDay,summaryPayload}=summary;
+const {previousDay,dailySummary,isFreshForDay,isDailyCoverageConfirmed,summaryPayload}=summary;
 const now=new Date('2027-01-01T14:30:00Z'), user='owner', secret='s'.repeat(40);
 const env={BANK_OWNER_USER_ID:user,CRON_SECRET:secret};
 function sub(endpoint='https://web.push.apple.com/test'){
@@ -60,9 +60,11 @@ test('previous day in Brasilia crosses month boundary and excludes bill settleme
  assert.deepEqual(dailySummary(rows,'2026-12-31'),{credits:10000,debits:2500,cardDebits:2300,cardCredits:350,billPayments:5000,count:5});
  assert.equal(isFreshForDay({synced_at:'2027-01-01T12:00:00Z'},now),true);
  assert.equal(isFreshForDay({synced_at:'2026-12-31T15:00:00Z'},now),false);
+ assert.equal(isDailyCoverageConfirmed({synced_at:'2027-01-01T12:00:00Z',provider_synced_at:'2026-12-31T15:00:00Z'},now),false);
+ assert.equal(isDailyCoverageConfirmed({synced_at:'2027-01-01T12:00:00Z',provider_synced_at:'2027-01-01T11:00:00Z'},now),true);
  assert.ok(!summaryPayload('2026-12-31',dailySummary(rows,'2026-12-31'),false).body.includes('R$'));
  assert.ok(summaryPayload('2026-12-31',dailySummary(rows,'2026-12-31'),true).body.includes('R$'));
- assert.match(summaryPayload('2026-12-31',null,true).body,/não está atualizada/);
+ assert.match(summaryPayload('2026-12-31',null,true).body,/não está confirmada/);
 });
 test('applies owner-only authorization, stable key pair, voluntary device subscription and generic test',async()=>{
  const f=fake(), handler=createSubscriptionHandler({env,makeDb:()=>f.db,provider:f.provider,clock:()=>now});
@@ -86,17 +88,25 @@ test('daily job is authenticated, sends only after subscription, checks freshnes
  assert.equal((await dailyHandler(new Request('https://controle.example/api/daily-notification'))).status,401);
  assert.equal((await (await dailyHandler(cron())).json()).sent,0);
  await handler(request('enable',{showValues:true}));
- f.tables.bank_monthly_snapshots.push({user_id:user,month:'2026-12',synced_at:'2027-01-01T12:00:00Z',transactions:[{date:'2026-12-31',kind:'BANK',accountId:'a',id:'x',amountCents:12345}]});
+ f.tables.bank_monthly_snapshots.push({user_id:user,month:'2026-12',synced_at:'2027-01-01T12:00:00Z',provider_synced_at:'2027-01-01T10:00:00Z',transactions:[{date:'2026-12-31',kind:'BANK',accountId:'a',id:'x',amountCents:12345}]});
  const result=await (await dailyHandler(cron())).json();
  assert.equal(result.sent,1);assert.equal(result.sourceFresh,true);assert.equal(result.day,'2026-12-31');assert.ok(f.sent[0].body.includes('123,45'));
  assert.equal((await (await dailyHandler(cron())).json()).sent,0);assert.equal(f.sent.length,1);
 });
-test('stale snapshot sends a warning rather than balances or zero',async()=>{
+test('fresh app import with stale upstream sends a warning rather than balances or zero',async()=>{
  const f=fake(), handler=createSubscriptionHandler({env,makeDb:()=>f.db,provider:f.provider,clock:()=>now});
  await handler(request('enable',{showValues:true}));
- f.tables.bank_monthly_snapshots.push({user_id:user,month:'2026-12',synced_at:'2026-12-31T12:00:00Z',transactions:[{date:'2026-12-31',kind:'BANK',accountId:'a',id:'secret',amountCents:12345}]});
+ f.tables.bank_monthly_snapshots.push({user_id:user,month:'2026-12',synced_at:'2027-01-01T12:00:00Z',provider_synced_at:'2026-12-31T12:00:00Z',transactions:[{date:'2026-12-31',kind:'BANK',accountId:'a',id:'secret',amountCents:12345}]});
  const result=await (await createDailyHandler({env,makeDb:()=>f.db,provider:f.provider,clock:()=>now})(new Request('https://controle.example/api/daily-notification',{headers:{Authorization:'Bearer '+secret}}))).json();
- assert.equal(result.sourceFresh,false);assert.match(f.sent[0].body,/não está atualizada/);assert.ok(!f.sent[0].body.includes('R$'));
+ assert.equal(result.sourceFresh,false);assert.match(f.sent[0].body,/não está confirmada/);assert.ok(!f.sent[0].body.includes('R$'));
+});
+
+test('fresh app import without provider timestamps is unconfirmed even with no movements',async()=>{
+ const f=fake(), handler=createSubscriptionHandler({env,makeDb:()=>f.db,provider:f.provider,clock:()=>now});
+ await handler(request('enable',{showValues:true}));
+ f.tables.bank_monthly_snapshots.push({user_id:user,month:'2026-12',synced_at:'2027-01-01T12:00:00Z',provider_synced_at:null,transactions:[]});
+ const result=await (await createDailyHandler({env,makeDb:()=>f.db,provider:f.provider,clock:()=>now})(new Request('https://controle.example/api/daily-notification',{headers:{Authorization:'Bearer '+secret}}))).json();
+ assert.equal(result.sourceFresh,false);assert.match(f.sent[0].body,/não está confirmada/);assert.ok(!f.sent[0].body.includes('Nenhuma movimentação'));
 });
 
 test('web push library produces encrypted payload using valid P-256 test keys without contacting a service',async()=>{

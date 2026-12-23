@@ -29,15 +29,20 @@ function isFreshForDay(snapshot, now = new Date()) {
   const stamp=new Date(snapshot.synced_at);
   return Number.isFinite(stamp.getTime()) && stamp.getTime()<=now.getTime()+60000 && dayInBrazil(stamp)===dayInBrazil(now);
 }
+// The least recently updated selected bank must report today, and app collection must be current.
+function isDailyCoverageConfirmed(snapshot, now = new Date()) {
+  if(!isFreshForDay(snapshot, now)||!snapshot.provider_synced_at)return false;
+  return isFreshForDay({synced_at:snapshot.provider_synced_at},now);
+}
 function brl(cents){return new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(cents/100);}
 function summaryPayload(day, summary, includeValues){
   const date=day.split('-').reverse().join('/');
   const title='Controle Financeiro · '+date;
   let body;
-  if(!summary)body='A importação bancária ainda não está atualizada. Abra o app para conferir.';
+  if(!summary)body='A atualização de todos os bancos ainda não está confirmada. Abra o app para conferir os dados disponíveis.';
   else if(!summary.count)body='Nenhuma movimentação retornada na importação deste dia. Consulte o aplicativo.';
   else if(includeValues)body='Entradas em conta '+brl(summary.credits)+' · saídas sem faturas '+brl(summary.debits)+' · compras no cartão '+brl(summary.cardDebits)+'.';
   else body='Seu resumo diário está disponível. Abra o app para conferir entradas, saídas e cartões.';
   return {title,body,tag:'controle-diario-'+day,url:'/?resumo=diario'};
 }
-module.exports={dayInBrazil,previousDay,dailySummary,isFreshForDay,brl,summaryPayload};
+module.exports={dayInBrazil,previousDay,dailySummary,isFreshForDay,isDailyCoverageConfirmed,brl,summaryPayload};
