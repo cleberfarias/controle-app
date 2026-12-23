@@ -1,0 +1,12 @@
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import React from 'react';
+const mockGetSession=jest.fn();const mockGetUser=jest.fn();const mockSignIn=jest.fn();const mockSignOut=jest.fn();const mockSelect=jest.fn();let mockListener:any;
+const mockUnsubscribe=jest.fn();
+jest.mock('@supabase/supabase-js',()=>({createClient:()=>({auth:{getSession:mockGetSession,getUser:mockGetUser,signInWithPassword:mockSignIn,signOut:mockSignOut,onAuthStateChange: (fn:any)=>{mockListener=fn;return {data:{subscription:{unsubscribe:mockUnsubscribe}}};}},from:()=>({select:mockSelect})})}));
+process.env.REACT_APP_SUPABASE_URL='https://test.supabase.co';process.env.REACT_APP_SUPABASE_ANON_KEY='fixture-publishable';
+const { BankMovements }=require('./BankMovements');
+const session={user:{id:'owner-1'}};
+beforeEach(()=>{jest.clearAllMocks();mockGetSession.mockResolvedValue({data:{session:null}});mockGetUser.mockResolvedValue({data:{user:session.user},error:null});mockSignIn.mockResolvedValue({error:null});mockSignOut.mockResolvedValue({error:null});mockSelect.mockReturnValue({eq:()=>({eq:()=>({maybeSingle:async()=>({data:{month:'2026-12',synced_at:new Date().toISOString(),transactions:[{id:'tx',accountId:'acc',account:'Banco Teste',date:'2026-12-01',description:'Compra fictícia',amountCents:-100,billPayment:false,kind:'BANK'}]},error:null})})})});});
+test('does not query snapshots before login',async()=>{render(<BankMovements/>);await screen.findByRole('button',{name:'Entrar para ver extratos'});expect(mockSelect).not.toHaveBeenCalled();expect(screen.queryByText('Compra fictícia')).not.toBeInTheDocument();});
+test('authenticated owner sees snapshot and logout hides it',async()=>{mockGetSession.mockResolvedValue({data:{session}});render(<BankMovements/>);await screen.findByText('Compra fictícia');expect(mockGetUser).toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'Sair dos extratos'}));await waitFor(()=>expect(screen.queryByText('Compra fictícia')).not.toBeInTheDocument());expect(mockSignOut).toHaveBeenCalledWith({scope:'local'});});
+test('an unverified user never queries financial rows',async()=>{mockGetSession.mockResolvedValue({data:{session}});mockGetUser.mockResolvedValue({data:{user:{id:'other'}},error:null});render(<BankMovements/>);await screen.findByRole('alert');expect(mockSelect).not.toHaveBeenCalled();});
