@@ -36,7 +36,18 @@ export function normalize(account, tx, month) {
   const description = String(tx.description || 'Sem descrição').slice(0,240);
   // Card bill payments/refunds are not new income; only known bill payments are classified here.
   const bill = tx.providerCode === 'PAGAMENTO_FATURA' || /pagamento (de |da )?fatura/i.test(description) || (account.type === 'CREDIT' && /pagamento recebido/i.test(description));
-  return {id:tx.id, accountId:account.id, account:account.label, date, description, amountCents:tx.type==='DEBIT' ? -magnitude:magnitude, billPayment:bill, kind:account.type};
+  const row={id:tx.id, accountId:account.id, account:account.label, date, description, amountCents:tx.type==='DEBIT' ? -magnitude:magnitude, billPayment:bill, kind:account.type};
+  // Preserve only explicit installment counts from the provider; never infer paid status.
+  if(account.type==='CREDIT' && tx.type==='DEBIT' && !bill){
+    const m=tx.creditCardMetadata||{};
+    const current=m.installmentNumber, total=m.totalInstallments;
+    if(Number.isSafeInteger(current)&&Number.isSafeInteger(total)&&current>=1&&total>1&&current<=total){
+      row.installment={current,total};
+    }else if(m.paymentType==='INSTALLMENT'||(Number.isSafeInteger(total)&&total>1)){
+      row.installment={current:null,total:Number.isSafeInteger(total)&&total>1?total:null};
+    }
+  }
+  return row;
 }
 const cents = value => typeof value === 'number' && Number.isFinite(value) && Number.isSafeInteger(Math.round(value*100)) ? Math.round(value*100):null;
 const day = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)?value.slice(0,10):null;

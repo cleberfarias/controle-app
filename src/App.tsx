@@ -7,6 +7,7 @@ import { SummaryCards } from './components/SummaryCards';
 import { ConfigSection } from './components/ConfigSection';
 import { TabBar, TabId } from './components/TabBar';
 import { ContasFixas } from './components/ContasFixas';
+import { PurchaseInstallments } from './components/PurchaseInstallments';
 import { Parceladas } from './components/Parceladas';
 import { Recebiveis } from './components/Recebiveis';
 import { Investimento } from './components/Investimento';
@@ -139,6 +140,7 @@ export function AppContent() {
               />
             )}
             {activeTab === 'parc' && (
+              <>
               <Parceladas
                 parcs={state.parcs}
                 mes={mes}
@@ -149,6 +151,8 @@ export function AppContent() {
                 linkParcCard={linkParcCard}
                 toggleParcPago={toggleParcPago}
               />
+              <PurchaseInstallments month={mes} />
+              </>
             )}
             {activeTab === 'rec' && (
               <Recebiveis
