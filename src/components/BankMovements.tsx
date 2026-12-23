@@ -49,7 +49,7 @@ export function BankMovements(){
   const stale=snapshot?Date.now()-Date.parse(snapshot.synced_at)>36*3600*1000:false;
   return <div className="import-card" aria-label="Open Finance">
     <div className="import-kicker">OPEN FINANCE · SOMENTE LEITURA</div><h3>Bancos conectados</h3>
-    <p>Extratos sincronizados diariamente após a configuração. Não alteram seu planejamento e não permitem pagamentos.</p>
+    <p>Extratos sincronizados diariamente após a configuração. Faturas vinculadas em Parceladas atualizam seu planejamento. A integração não permite pagamentos.</p>
     {!ready?<p role="status">Verificando acesso…</p>:!db?<p>Integração bancária ainda não configurada.</p>:!session?<p>Entre na sua conta para consultar extratos.</p>:<>
       <div className="import-actions"><button type="button" onClick={()=>setRefresh(x=>x+1)} disabled={busy}>Atualizar visualização</button></div>
       <label className="import-filter">Mês do extrato<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>

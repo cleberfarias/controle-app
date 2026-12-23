@@ -16,6 +16,8 @@ export interface Parcelada {
   divisor: number;
   parcelaAtual: number;
   parcelasPagas: number;
+  bankCardId?: string;
+  bankLinkStart?: string;
   mesInicio?: string;
   pagoMes: Record<string, boolean>;
 }

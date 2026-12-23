@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { AppState, ContaFixa, Parcelada, Recebivel, FinanciamentoConfig } from '../types';
+import { BillSnapshot, resolveParcelAmount } from '../lib/bankBills';
 import { loadFromCloud, saveToCloud, isCloudConfigured } from '../lib/supabase';
 
 const STORAGE_KEY = 'fcv3';
@@ -164,14 +165,14 @@ export interface MonthReport {
   totalPago: number;
 }
 
-export function getMonthReport(state: AppState, mes: string): MonthReport {
+export function getMonthReport(state: AppState, mes: string, bank?: BillSnapshot|null): MonthReport {
   const fixasPagas = state.fixas
     .filter(f => f.pagoMes[mes])
     .map(f => ({ nome: f.nome || 'Sem nome', valor: f.valor }));
 
   const parcsPagas = state.parcs
     .filter(p => p.pagoMes[mes])
-    .map(p => ({ nome: p.nome || 'Sem nome', valor: meuValParc(p) }));
+    .map(p => ({ nome: p.nome || 'Sem nome', valor: resolveParcelAmount(p, mes, bank).share }));
 
   const recsRecebidos = state.recs
     .filter(r => r.recebidoMes[mes])
@@ -216,7 +217,7 @@ function hasMeaningfulData(s: AppState): boolean {
 
 export type CloudStatus = 'loading' | 'saving' | 'pending' | 'synced' | 'error' | 'no-config';
 
-export function useFinanceData() {
+export function useFinanceData(bank?:BillSnapshot|null) {
   const [state, setState] = useState<AppState>(loadLocal);
   const [cloudStatus, setCloudStatus] = useState<CloudStatus>(isCloudConfigured() ? 'loading' : 'no-config');
   const [cloudError, setCloudError] = useState<string | null>(null);
@@ -425,6 +426,13 @@ export function useFinanceData() {
     }));
   }, [mutate]);
 
+  const linkParcCard = useCallback((id:number, cardId:string, start:string) => {
+    mutate(prev => {
+      if(cardId && prev.parcs.some(p=>p.id!==id && p.bankCardId===cardId)) return prev;
+      return {...prev,parcs:prev.parcs.map(p=>p.id===id?{...p,bankCardId:cardId||undefined,bankLinkStart:cardId?start:undefined}:p)};
+    });
+  },[mutate]);
+
   const toggleParcPago = useCallback((id: number, checked: boolean) => {
     mutate(prev => {
       const m = prev.mes || currentMonth();
@@ -500,7 +508,7 @@ export function useFinanceData() {
   const entrada = state.salario + state.beneficio + state.comissao;
   const invest = state.investimento;
   const totFix = state.fixas.filter(c => isFixaAtiva(c, mes)).reduce((s, c) => s + c.valor, 0);
-  const totParc = state.parcs.filter(c => isParcAtiva(c, mes)).reduce((s, c) => s + meuValParc(c), 0);
+  const totParc = state.parcs.filter(c => isParcAtiva(c, mes)).reduce((s, c) => s + resolveParcelAmount(c, mes, bank).share, 0);
   const totGast = totFix + totParc;
   const passar = entrada - totGast - invest;
   const totRec = state.recs.reduce((s, c) => s + c.p1 + c.p2, 0);
@@ -516,7 +524,7 @@ export function useFinanceData() {
     retryNow,
     updateConfig,
     addFixa, removeFixa, updateFixa, toggleFixaPago,
-    addParc, removeParc, updateParc, toggleParcPago,
+    addParc, removeParc, updateParc, linkParcCard, toggleParcPago,
     addRec, removeRec, updateRec, toggleRecRecebido,
     updateFin, toggleFinPaga, addAmort, removeAmort, updateAmort,
     computed: { entrada, invest, totFix, totParc, totGast, passar, totRec, poupancaTotal, saudePct },

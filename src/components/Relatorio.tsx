@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FileBarChart, ChevronDown, ChevronUp, CheckCircle2, XCircle } from 'lucide-react';
 import { GlassCard } from './GlassCard';
+import { BillSnapshot, resolveParcelAmount } from '../lib/bankBills';
 import { AppState } from '../types';
-import { fmt, getAllMonths, getMonthReport, isPago, isRecebido, meuValParc } from '../hooks/useFinanceData';
+import { fmt, getAllMonths, getMonthReport, isPago, isRecebido } from '../hooks/useFinanceData';
 
 const MONTH_NAMES = [
   'Janeiro','Fevereiro','Marco','Abril','Maio','Junho',
@@ -18,9 +19,10 @@ function mesLabel(mes: string): string {
 interface Props {
   state: AppState;
   mesAtual: string;
+  bank?:BillSnapshot|null;
 }
 
-export const Relatorio: React.FC<Props> = ({ state, mesAtual }) => {
+export const Relatorio: React.FC<Props> = ({ state, mesAtual, bank }) => {
   const months = getAllMonths(state);
   const [expanded, setExpanded] = useState<string | null>(mesAtual);
 
@@ -48,7 +50,7 @@ export const Relatorio: React.FC<Props> = ({ state, mesAtual }) => {
 
         <div className="rel-months">
           {months.map((mes, i) => {
-            const report = getMonthReport(state, mes);
+            const report = getMonthReport(state, mes, bank);
             const isOpen = expanded === mes;
             const isCurrent = mes === mesAtual;
 
@@ -140,7 +142,7 @@ export const Relatorio: React.FC<Props> = ({ state, mesAtual }) => {
                                     ? <CheckCircle2 size={14} className="rel-icon-ok" />
                                     : <XCircle size={14} className="rel-icon-no" />}
                                   <span className="rel-item-name">{p.nome || 'Sem nome'}</span>
-                                  <span className="rel-item-val">{fmt(meuValParc(p))}</span>
+                                  <span className="rel-item-val">{fmt(resolveParcelAmount(p,mes,bank).share)}{resolveParcelAmount(p,mes,bank).source==='estimate'?' (estimativa)':''}</span>
                                 </div>
                               ))}
                               <div className="rel-subtotal">
