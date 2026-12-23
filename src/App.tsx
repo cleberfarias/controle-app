@@ -11,6 +11,7 @@ import { Recebiveis } from './components/Recebiveis';
 import { Investimento } from './components/Investimento';
 import { Relatorio } from './components/Relatorio';
 import { Financiamento } from './components/Financiamento';
+import { Transactions } from './components/Transactions';
 import './App.css';
 
 const MONTH_NAMES = [
@@ -174,6 +175,7 @@ function App() {
                 updateAmort={updateAmort}
               />
             )}
+            {activeTab === 'mov' && <Transactions />}
             {activeTab === 'rel' && (
               <Relatorio state={state} mesAtual={mes} />
             )}

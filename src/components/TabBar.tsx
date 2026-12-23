@@ -1,8 +1,8 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { ListChecks, CreditCard, Inbox, TrendingUp, FileBarChart, Home } from 'lucide-react';
+import { ListChecks, CreditCard, Inbox, TrendingUp, FileBarChart, Home, ArrowLeftRight } from 'lucide-react';
 
-export type TabId = 'fixas' | 'parc' | 'rec' | 'inv' | 'fin' | 'rel';
+export type TabId = 'fixas' | 'parc' | 'rec' | 'inv' | 'fin' | 'rel' | 'mov';
 
 interface Props {
   activeTab: TabId;
@@ -16,6 +16,7 @@ const tabs: { id: TabId; label: string; icon: React.FC<any> }[] = [
   { id: 'inv', label: 'Investimento', icon: TrendingUp },
   { id: 'fin', label: 'Financiamento', icon: Home },
   { id: 'rel', label: 'Relatorio', icon: FileBarChart },
+  { id: 'mov', label: 'Movimentações', icon: ArrowLeftRight },
 ];
 
 export const TabBar: React.FC<Props> = ({ activeTab, setActiveTab }) => {
@@ -25,6 +26,9 @@ export const TabBar: React.FC<Props> = ({ activeTab, setActiveTab }) => {
         <motion.button
           key={tab.id}
           className={`tab-btn-3d ${activeTab === tab.id ? 'active' : ''}`}
+          aria-label={tab.label}
+          aria-pressed={activeTab === tab.id}
+          title={tab.label}
           onClick={() => setActiveTab(tab.id)}
           whileHover={{ y: -2 }}
           whileTap={{ scale: 0.97 }}
