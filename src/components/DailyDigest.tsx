@@ -9,8 +9,8 @@ const initial:PushStatus={enabled:false,showValues:false,lastStatus:null,lastSen
 export function DailyDigest({bank}:{bank:BankBills}){
  const day=previousDay();
  const snapshot=(bank.history||[bank.latest]).find(s=>s?.month===day.slice(0,7));
- const summary=snapshot&&Array.isArray(snapshot.transactions)?dailySummary(snapshot.transactions,day):null;
- const readyData=!!summary&&isFreshForDay(snapshot);
+ const summary=snapshot&&snapshot.primary_synced_at!==null&&Array.isArray(snapshot.transactions)?dailySummary(snapshot.transactions.filter(t=>!t.accountId.startsWith('family:')),day):null;
+ const readyData=!!summary&&isFreshForDay(snapshot?.primary_synced_at===null?null:snapshot?.primary_synced_at?{synced_at:snapshot.primary_synced_at}:snapshot);
  const [open,setOpen]=useState(false);
  const [reg,setReg]=useState<ServiceWorkerRegistration|null>(null);
  const [key,setKey]=useState<Uint8Array|null>(null);
@@ -65,7 +65,7 @@ export function DailyDigest({bank}:{bank:BankBills}){
   finally{setBusy(false);}
  }
  return <section className="payables-card daily-digest" id="resumo-diario" aria-label="Resumo diário">
-  <div className="daily-heading"><div><small><CalendarDays size={14}/> DIA A DIA</small><h3>Resumo diário · {day.split('-').reverse().join('/')}</h3><p>Movimentações importadas do dia anterior.</p></div><button type="button" className="daily-toggle" aria-label="Notificações diárias" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><Bell size={16}/><span>Avisos</span>{open?<ChevronUp size={15}/>:<ChevronDown size={15}/>}</button></div>
+  <div className="daily-heading"><div><small><CalendarDays size={14}/> DIA A DIA</small><h3>Resumo diário · {day.split('-').reverse().join('/')}</h3><p>Movimentações dos seus bancos no dia anterior. O C6 familiar fica fora dos avisos.</p></div><button type="button" className="daily-toggle" aria-label="Notificações diárias" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><Bell size={16}/><span>Avisos</span>{open?<ChevronUp size={15}/>:<ChevronDown size={15}/>}</button></div>
   {bank.loading&&!summary?<p role="status" className="daily-note">Buscando dados dos bancos…</p>:bank.error?<p className="daily-warning">Não foi possível consultar os bancos no momento.</p>:!summary?<p className="daily-warning">Ainda não há uma importação deste dia. Nenhum valor será presumido.</p>:<>
    {!readyData&&<p className="daily-warning">A importação ainda não foi atualizada hoje. Os lançamentos podem mudar.</p>}
    {!summary.count?<p className="daily-note">Nenhuma movimentação retornada nesta importação.</p>:<div className="daily-values">
@@ -74,7 +74,7 @@ export function DailyDigest({bank}:{bank:BankBills}){
     <div><small>Compras no cartão</small><strong>{brl(summary.cardDebits)}</strong></div>
     <div><small>Movimento líquido em conta</small><strong>{brl(summary.credits-summary.debits-summary.billPayments)}</strong></div>
    </div>}
-   <details className="daily-explain"><summary>Como interpretar esses valores?</summary><p>Entradas e saídas podem conter transferências, não apenas receita e despesa. Pagamentos de faturas identificados ({brl(summary.billPayments)}) não entram nas saídas sem faturas para evitar dupla contagem; entram no movimento líquido. Créditos no cartão ({brl(summary.cardCredits)}) ficam separados. O movimento líquido não é o saldo bancário. Fonte: importação de {new Date(snapshot!.synced_at).toLocaleString('pt-BR')}.</p></details>
+   <details className="daily-explain"><summary>Como interpretar esses valores?</summary><p>Entradas e saídas podem conter transferências, não apenas receita e despesa. Pagamentos de faturas identificados ({brl(summary.billPayments)}) não entram nas saídas sem faturas para evitar dupla contagem; entram no movimento líquido. Créditos no cartão ({brl(summary.cardCredits)}) ficam separados. O movimento líquido não é o saldo bancário. Fonte: importação de {new Date(snapshot!.primary_synced_at||snapshot!.synced_at).toLocaleString('pt-BR')}.</p></details>
   </>}
   {open&&<div className="daily-settings">
    <h4>Notificação diária neste aparelho</h4>

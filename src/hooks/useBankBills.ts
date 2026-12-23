@@ -11,8 +11,9 @@ export function useBankBills():BankBills {
     const onVisible=()=>{if(document.visibilityState==='visible')refresh();};
     document.addEventListener('visibilitychange',onVisible);
     window.addEventListener('online',refresh);
+    window.addEventListener('family-bank-changed',refresh);
     const timer=window.setInterval(()=>{if(document.visibilityState==='visible')refresh();},15*60*1000);
-    return ()=>{document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('online',refresh);window.clearInterval(timer);};
+    return ()=>{document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('online',refresh);window.removeEventListener('family-bank-changed',refresh);window.clearInterval(timer);};
   },[refresh]);
   useEffect(()=>{
     const db=getSupabaseClient();if(!db)return;
@@ -20,7 +21,7 @@ export function useBankBills():BankBills {
     void(async()=>{
       try{
         const {data:auth,error:authError}=await db.auth.getUser();if(authError||!auth.user)throw Error();
-        const {data,error}=await db.from('bank_monthly_snapshots').select('month,synced_at,accounts,transactions').eq('user_id',auth.user.id).order('month',{ascending:false}).limit(2);
+        const {data,error}=await db.from('bank_all_monthly_snapshots').select('month,synced_at,accounts,transactions,primary_synced_at,family_synced_at,family_active').eq('user_id',auth.user.id).order('month',{ascending:false}).limit(2);
         if(error)throw Error();if(live)setHistory((data||[]) as BillSnapshot[]);
       }catch{if(live){setHistory([]);setError(true);}}
       finally{if(live)setLoading(false);}

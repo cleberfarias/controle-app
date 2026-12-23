@@ -5,6 +5,10 @@
       "schedule": "0 12 * * *"
     },
     {
+      "path": "/api/family-bank-sync",
+      "schedule": "0 13 * * *"
+    },
+    {
       "path": "/api/daily-notification",
       "schedule": "0 14 * * *"
     }

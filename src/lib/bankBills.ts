@@ -2,7 +2,7 @@ import {BankTransaction} from './purchaseInstallments';
 import { Parcelada } from '../types';
 export type BankBill = {dueDate:string;closingDate:string|null;totalCents:number|null;minimumCents:number|null};
 export type BillAccount = {id:string;label:string;kind:'BANK'|'CREDIT';dueDate:string|null;billsAvailable:boolean;bills:BankBill[];balanceCents?:number|null;creditLimitCents?:number|null;availableCreditLimitCents?:number|null};
-export type BillSnapshot = {accounts:BillAccount[];synced_at:string;month:string;transactions?:BankTransaction[]};
+export type BillSnapshot = {accounts:BillAccount[];synced_at:string;month:string;transactions?:BankTransaction[];primary_synced_at?:string|null;family_synced_at?:string|null;family_active?:boolean};
 export type BankBills = {latest:BillSnapshot|null;history?:BillSnapshot[];loading:boolean;error:boolean;refresh:()=>void};
 export function resolveParcelAmount(parcel:Parcelada,month:string,latest?:BillSnapshot|null) {
   const manual = parcel.valorTotal, divisor = parcel.divisor || 1;
