@@ -7,7 +7,7 @@ import { suggestCategory } from '../lib/transactions';
 import {BankTransaction as Row,installmentLabel} from '../lib/purchaseInstallments';
 type CardBill={dueDate:string;closingDate:string|null;totalCents:number|null;minimumCents:number|null};
 type Summary={id:string;label:string;kind:Row['kind'];balanceCents:number|null;creditLimitCents:number|null;availableCreditLimitCents:number|null;minimumPaymentCents:number|null;dueDate:string|null;closingDate:string|null;billsAvailable:boolean;bills:CardBill[]};
-type Snapshot={month:string;transactions:Row[];accounts:Summary[];synced_at:string};
+type Snapshot={month:string;transactions:Row[];accounts:Summary[];synced_at:string;family_active?:boolean;family_synced_at?:string|null;primary_synced_at?:string|null};
 const money=(cents:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(cents/100);
 const currentMonth=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit'}).format(new Date());
 export function BankMovements(){
@@ -21,6 +21,8 @@ export function BankMovements(){
   const [kind,setKind]=useState<'all'|Row['kind']>('all');
   const [account,setAccount]=useState('all');
   const [visibleCount,setVisibleCount]=useState(40);
+  const [disableBusy,setDisableBusy]=useState(false);
+  const [familyFeedback,setFamilyFeedback]=useState('');
   useEffect(()=>{
     if(!db){setReady(true);return;}
     let active=true;
@@ -37,7 +39,7 @@ export function BankMovements(){
       try{
         const {data:userData,error:userError}=await db.auth.getUser();
         if(userError||userData.user?.id!==ownerId)throw Error('invalid_session');
-        const {data,error:queryError}=await db.from('bank_monthly_snapshots').select('month,transactions,accounts,synced_at').eq('user_id',ownerId).eq('month',month).maybeSingle();
+        const {data,error:queryError}=await db.from('bank_all_monthly_snapshots').select('month,transactions,accounts,synced_at,family_active,family_synced_at,primary_synced_at').eq('user_id',ownerId).eq('month',month).maybeSingle();
         if(queryError)throw Error('query_failed');
         if(active)setSnapshot(data as Snapshot|null);
       }catch {if(active)setError('Não foi possível consultar os extratos. Verifique sua sessão e a disponibilidade da nuvem.');}
@@ -45,12 +47,17 @@ export function BankMovements(){
     })();
     return ()=>{active=false;};
   },[db,ownerId,month,refresh]);
+  async function disableFamily(){
+    if(!db||!ownerId||!window.confirm('Desativar compartilhamento do C6 familiar neste aplicativo? Seus outros bancos permanecem ativos.'))return;
+    setDisableBusy(true);setFamilyFeedback('');
+    try{const {data,error}=await db.from('finance_family_bank_access').update({active:false}).eq('user_id',ownerId).eq('active',true).select('active');if(error||!data?.length)throw Error();setFamilyFeedback('Compartilhamento desativado neste app. Revogue também na Carteira Passport da titular.');setRefresh(v=>v+1);window.dispatchEvent(new Event('family-bank-changed'));}catch{setFamilyFeedback('Não foi possível confirmar a desativação. Tente novamente.');}finally{setDisableBusy(false);}
+  }
   const rows=snapshot?.transactions||[];
   const accounts=snapshot?.accounts||[];
   const displayMoney=(value:number|null|undefined)=>value==null?'Não informado':money(value);
   const displayDate=(value:string|null)=>value?value.split('-').reverse().join('/'):'Não informado';
   // Do not combine credit-card purchases and bank movements: bill settlement can otherwise be counted twice.
-  const total=(kind:Row['kind'],debit:boolean)=>rows.filter(r=>r.kind===kind&&!r.billPayment&&(debit?r.amountCents<0:r.amountCents>0)).reduce((n,r)=>n+Math.abs(r.amountCents),0);
+  const total=(kind:Row['kind'],debit:boolean,family=false)=>rows.filter(r=>r.accountId.startsWith('family:')===family&&r.kind===kind&&!r.billPayment&&(debit?r.amountCents<0:r.amountCents>0)).reduce((n,r)=>n+Math.abs(r.amountCents),0);
   const stale=snapshot?Date.now()-Date.parse(snapshot.synced_at)>36*3600*1000:false;
   const accountOptions=Array.from(new Map(rows.map(row=>[row.accountId,row.account])).entries());
   const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -67,8 +74,11 @@ export function BankMovements(){
       </div>
       {busy?<p role="status">Consultando extrato…</p>:error?<p role="alert" className="import-error">{error}</p>:!snapshot?<p className="import-empty">Nenhum extrato importado para este mês. Aguarde a sincronização ou escolha outro mês.</p>:<>
         {stale&&<p className="movement-warning">Esta importação tem mais de 36 horas. Os valores podem estar desatualizados.</p>}
-        <h3>Movimentos do mês</h3>
+        {familyFeedback&&<p role="status" className="import-note">{familyFeedback}</p>}
+        {snapshot.family_active&&<div className="import-note"><strong>C6 familiar · compartilhamento separado</strong><p>{snapshot.family_synced_at?'Última importação familiar: '+new Date(snapshot.family_synced_at).toLocaleString('pt-BR'):'Aguardando primeira importação.'}{snapshot.family_synced_at&&Date.now()-Date.parse(snapshot.family_synced_at)>36*3600*1000?' · dados antigos':''} Os totais pessoais e familiares ficam separados. Os dados familiares respeitam o escopo autorizado.</p><button type="button" disabled={disableBusy} onClick={()=>void disableFamily()}>Desativar compartilhamento familiar</button></div>}
+        <h3>{snapshot.family_active?'Seus movimentos do mês':'Movimentos do mês'}</h3>
         <div className="import-totals"><div>Créditos em conta<strong>{money(total('BANK',false))}</strong></div><div>Débitos em conta<strong>{money(total('BANK',true))}</strong></div><div>Débitos no cartão<strong>{money(total('CREDIT',true))}</strong></div></div>
+        {snapshot.family_active&&snapshot.family_synced_at&&<><h3>C6 familiar · movimentos do mês</h3><div className="import-totals"><div>Créditos em conta<strong>{money(total('BANK',false,true))}</strong></div><div>Débitos em conta<strong>{money(total('BANK',true,true))}</strong></div><div>Débitos no cartão<strong>{money(total('CREDIT',true,true))}</strong></div></div></>}
         <details className="movement-info"><summary>Como os totais são calculados?</summary><p>Totais das movimentações importadas neste mês, antes dos filtros. Bancos e cartões ficam separados; transferências podem aparecer dos dois lados. Pagamentos de fatura identificados não entram nesses totais. A ausência de movimentos não significa que o banco não tenha operações.</p></details>
         {accounts.length>0&&<details className="movement-accounts"><summary><WalletCards size={18}/><strong>Saldos e cartões</strong><span>{accounts.length} contas/cartões</span></summary><p className="movement-caption">Informados pelas instituições na importação, não em tempo real.</p><div className="bank-account-grid">{accounts.map(a=><article className="bank-account-card" key={a.id}><small>{a.kind==='BANK'?'CONTA BANCÁRIA':'CARTÃO DE CRÉDITO'}</small><h4>{a.label}</h4><span>{a.kind==='BANK'?'Saldo informado':'Saldo informado do cartão'}</span><strong className={a.balanceCents==null?'bank-unknown':a.balanceCents<0?'bank-negative':''}>{displayMoney(a.balanceCents)}</strong>{a.kind==='CREDIT'&&<><div className="bank-credit-grid"><div>Limite total<strong>{displayMoney(a.creditLimitCents)}</strong></div><div>Limite disponível<strong>{displayMoney(a.availableCreditLimitCents)}</strong></div><div>Fechamento<strong>{displayDate(a.closingDate)}</strong></div><div>Vencimento<strong>{displayDate(a.dueDate)}</strong></div></div><details className="movement-info bank-bills"><summary>{a.bills.length?`Faturas informadas (${a.bills.length})`:'Faturas informadas'}</summary>{a.bills.length?a.bills.map((b,i)=><div className="bank-bill" key={b.dueDate+'-'+i}><span>Venc. {displayDate(b.dueDate)}</span><strong>{displayMoney(b.totalCents)}</strong></div>):<p>{a.billsAvailable?'Nenhuma fatura retornada.':'Instituição não disponibilizou faturas nesta importação.'}</p>}</details></>}</article>)}</div></details>}
         <div className="movement-subhead"><ArrowLeftRight size={18}/><h3>Movimentações bancárias</h3><span>{rows.length} importadas</span></div>

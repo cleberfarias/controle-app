@@ -54,3 +54,11 @@ test('only activates after user action and hides amounts by default',async()=>{
   expect(client.pushRequest).toHaveBeenCalledWith({action:'enable',subscription:fakeSub,showValues:false});
  }finally{if(notification)Object.defineProperty(window,'Notification',notification);else delete (window as any).Notification;}
 });
+test('shared C6 charges never leak into the personal notification summary',()=>{
+ (client.supportsPush as jest.Mock).mockReturnValue(false);
+ const data=fixture();
+ data.latest={...data.latest!,family_active:true,transactions:[...data.latest!.transactions!,{id:'family-1',accountId:'family:card',account:'C6 familiar',date:day,description:'Compra familiar',amountCents:-99999,kind:'CREDIT',billPayment:false}]};
+ render(<DailyDigest bank={data}/>);
+ expect(screen.getByText('Compras no cartão').parentElement).toHaveTextContent(/15,00/);
+ expect(screen.queryByText(/999,99/)).not.toBeInTheDocument();
+});

@@ -24,3 +24,19 @@ test('search and type filters affect rows without altering month totals',async()
   fireEvent.click(screen.getByRole('button',{name:'Limpar filtros'}));
   expect(screen.getByText('Compra fictícia')).toBeInTheDocument();
 });
+test('family statement labels and totals remain separate from personal bank totals',async()=>{
+  mockGetSession.mockResolvedValue({data:{session}});
+  const stamp=new Date().toISOString();
+  mockSelect.mockReturnValue({eq:()=>({eq:()=>({maybeSingle:async()=>({data:{
+    month:'2026-12',synced_at:stamp,family_synced_at:stamp,family_active:true,accounts:[],transactions:[
+      {id:'1',accountId:'a',account:'Pessoal',date:'2026-12-01',description:'Débito pessoal',amountCents:-1000,kind:'CREDIT',billPayment:false},
+      {id:'2',accountId:'family:b',account:'Familiar · C6',date:'2026-12-01',description:'Débito familiar',amountCents:-2000,kind:'CREDIT',billPayment:false}
+    ]},error:null})})})});
+  render(<BankMovements/>);
+  await screen.findByText('Débito familiar');
+  expect(screen.getByText('C6 familiar · compartilhamento separado')).toBeInTheDocument();
+  const cards=screen.getAllByText('Débitos no cartão');
+  expect(cards[0].parentElement).toHaveTextContent(/10,00/);
+  expect(cards[1].parentElement).toHaveTextContent(/20,00/);
+  expect(screen.getByRole('button',{name:'Desativar compartilhamento familiar'})).toBeInTheDocument();
+});

@@ -65,7 +65,7 @@ async function json(fetcher,url,options) {
   if(!res.ok) throw Error('remote_request_failed');
   return res.json();
 }
-export async function collectSnapshots({fetcher=fetch, env=process.env, now=new Date()} = {}) {
+export async function collectSnapshots({fetcher=fetch, env=process.env, now=new Date(), accountScope='all', connectorFilter=null} = {}) {
   const itemIds=[...new Set((env.PLUGGY_ITEM_IDS||'').split(',').map(s=>s.trim()).filter(Boolean))];
   if(!env.PLUGGY_CLIENT_ID || !env.PLUGGY_CLIENT_SECRET || !uuid.test(env.BANK_OWNER_USER_ID||'') || !itemIds.length || itemIds.length>5 || itemIds.some(id=>!uuid.test(id))) throw Error('not_configured');
   const auth=await json(fetcher, BASE+'/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:env.PLUGGY_CLIENT_ID,clientSecret:env.PLUGGY_CLIENT_SECRET})});
@@ -77,11 +77,13 @@ export async function collectSnapshots({fetcher=fetch, env=process.env, now=new 
     // Fail closed on lost consent, errors or partial pages. Never overwrite last good snapshot.
     const item=await json(fetcher,BASE+'/items/'+itemId,{headers});
     if(item.id!==itemId || item.status!=='UPDATED' || item.executionStatus!=='SUCCESS' || item.error) throw Error('item_unavailable');
+    if(connectorFilter&&!connectorFilter(String(item.connector?.name||''))) throw Error('unexpected_connector');
     const page=await json(fetcher,BASE+'/accounts?'+new URLSearchParams({itemId,pageSize:'500'}),{headers});
     if(!Array.isArray(page.results) || page.totalPages>1) throw Error('accounts_page_incomplete');
     for(const a of page.results){
       if(!uuid.test(a.id||'') || a.itemId!==itemId) throw Error('account_mismatch');
       if(a.currencyCode!=='BRL' || !(a.type==='BANK'||(a.type==='CREDIT'&&a.subtype==='CREDIT_CARD'))) continue;
+      if(accountScope==='credit'&&a.type!=='CREDIT')continue;
       const bank=String(item.connector?.name||'Instituição').slice(0,80);
       const name=String(a.marketingName||a.name||'Conta').slice(0,80);
       const label=`${bank} · ${name}`;

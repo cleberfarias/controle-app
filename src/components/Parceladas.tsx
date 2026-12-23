@@ -59,6 +59,7 @@ export const Parceladas:React.FC<Props>=({parcs,mes,addParc,removeParc,updatePar
    <div><small>Faturas bancárias</small><span>{bank.error?'Indisponíveis · usando estimativas':bank.latest?`Atualizado em ${new Date(bank.latest.synced_at).toLocaleString('pt-BR')}${Date.now()-Date.parse(bank.latest.synced_at)>36*3600*1000?' · dados antigos':''}`:'Aguardando importação'}</span></div>
    <button type="button" className="parcel-secondary" disabled={bank.loading} onClick={bank.refresh}><RefreshCw size={15}/>{bank.loading?'Consultando':'Atualizar'}</button>
   </div>
+  {bank.latest?.family_active&&<div className="parcel-sync"><div><small>C6 familiar · fonte separada</small><span>{bank.latest.family_synced_at?new Date(bank.latest.family_synced_at).toLocaleString('pt-BR')+(Date.now()-Date.parse(bank.latest.family_synced_at)>36*3600*1000?' · dados antigos':''):'Aguardando primeira importação'}</span></div></div>}
   <div className="parcel-links">
    <a href="#compras-cartoes">Ver compras dos cartões ↓</a>
    <details className="parcel-help"><summary>Como funciona?</summary><p>Vincule uma fatura inteira ao cartão correspondente. A fatura do mês substitui a estimativa sem mudar a divisão. Para uma compra individual, mantenha Manual. Marcar como pago registra apenas o controle, sem movimentar dinheiro.</p></details>

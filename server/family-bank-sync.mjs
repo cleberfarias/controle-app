@@ -1,0 +1,40 @@
+import {allowed,collectSnapshots} from './pluggy-sync.mjs';
+const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Keep external IDs isolated from personal connections, and make origin visible everywhere.
+export function labelFamilyRows(rows){
+  return rows.map(row=>({...row,
+    accounts:row.accounts.map(a=>({...a,id:'family:'+a.id,label:'Familiar · '+a.label})),
+    transactions:row.transactions.map(t=>({...t,accountId:'family:'+t.accountId,account:'Familiar · '+t.account}))
+  }));
+}
+export function createFamilyHandler({env=process.env,fetcher=fetch,clock=()=>new Date()}={}){
+ return async function GET(request){
+   if(!allowed(request,env.CRON_SECRET))return reply(401,{error:'unauthorized'});
+   if(env.FAMILY_BANK_SYNC_ENABLED!=='true')return reply(200,{ok:true,enabled:false});
+   const base=env.REACT_APP_SUPABASE_URL,key=env.BANK_SUPABASE_SERVICE_ROLE_KEY,user=env.BANK_OWNER_USER_ID;
+   if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(base||'')||!key||!uuid.test(user||''))return reply(503,{error:'database_not_configured'});
+   try{
+     const headers={apikey:key,Authorization:'Bearer '+key};
+     const consentUrl=base+'/rest/v1/finance_family_bank_access?user_id=eq.'+encodeURIComponent(user)+'&active=eq.true&select=scope,consent_at';
+     const response=await fetcher(consentUrl,{headers,redirect:'error',signal:AbortSignal.timeout(10000)});
+     if(!response.ok)throw Error('consent_check_failed');
+     const consents=await response.json();
+     // No consent row means no provider call and no data access.
+     if(!Array.isArray(consents)||consents.length!==1||!['credit','all'].includes(consents[0].scope)||!consents[0].consent_at)return reply(200,{ok:true,enabled:false});
+     const id=(env.FAMILY_PLUGGY_ITEM_ID||'').trim();
+     const primary=(env.PLUGGY_ITEM_IDS||'').split(',').map(s=>s.trim());
+     if(!uuid.test(id)||primary.includes(id)||!env.FAMILY_PLUGGY_CLIENT_ID||!env.FAMILY_PLUGGY_CLIENT_SECRET||env.FAMILY_PLUGGY_CLIENT_ID===env.PLUGGY_CLIENT_ID)return reply(503,{error:'family_configuration_invalid'});
+     const scoped={PLUGGY_CLIENT_ID:env.FAMILY_PLUGGY_CLIENT_ID,PLUGGY_CLIENT_SECRET:env.FAMILY_PLUGGY_CLIENT_SECRET,PLUGGY_ITEM_IDS:id,BANK_OWNER_USER_ID:user};
+     const rows=labelFamilyRows(await collectSnapshots({fetcher,env:scoped,now:clock(),accountScope:consents[0].scope,connectorFilter:name=>/\bC6\b/i.test(name)}));
+     // Recheck consent before write, so withdrawal during collection cannot repopulate accessible data.
+     const recheck=await fetcher(consentUrl,{headers,redirect:'error',signal:AbortSignal.timeout(10000)});
+     if(!recheck.ok)throw Error('consent_check_failed');
+     const after=await recheck.json();
+     if(!Array.isArray(after)||after.length!==1||after[0].consent_at!==consents[0].consent_at||after[0].scope!==consents[0].scope)return reply(200,{ok:true,enabled:false});
+     const saved=await fetcher(base+'/rest/v1/bank_family_monthly_snapshots?on_conflict=user_id,month',{method:'POST',headers:{...headers,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows.map(row=>({...row,consent_at:consents[0].consent_at}))),redirect:'error',signal:AbortSignal.timeout(10000)});
+     if(!saved.ok)throw Error('snapshot_write_failed');
+     return reply(200,{ok:true,enabled:true,months:rows.length});
+   }catch{return reply(502,{error:'family_sync_failed_previous_snapshot_preserved'});}
+ };
+}
