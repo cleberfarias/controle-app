@@ -193,6 +193,8 @@ export function getMonthReport(state: AppState, mes: string): MonthReport {
   };
 }
 
+const AUTH_SYNC_KEY = 'fcv3_authenticated_initial_sync_v1';
+const BACKUP_KEY = 'fcv3_before_authenticated_sync_v1';
 const PENDING_KEY = 'fcv3_pending'; // ISO time of the last local edit not yet confirmed by the cloud
 const RETRY_MS = 15000;
 const SAVE_DEBOUNCE_MS = 800;
@@ -221,6 +223,7 @@ export function useFinanceData() {
   const [hasPending, setHasPending] = useState<boolean>(() => !!readLS(PENDING_KEY));
 
   const stateRef = useRef(state);
+  const active = useRef(true);
   const cloudReady = useRef(false); // true once the cloud copy was loaded successfully
   const saving = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -239,7 +242,7 @@ export function useFinanceData() {
   // so stale local data can never overwrite newer cloud data.
   const flushRef = useRef<() => Promise<void>>(async () => {});
   flushRef.current = async () => {
-    if (!isCloudConfigured() || !cloudReady.current || saving.current) return;
+    if (!active.current || !isCloudConfigured() || !cloudReady.current || saving.current) return;
     const pendingAt = readLS(PENDING_KEY);
     if (!pendingAt) return;
 
@@ -249,6 +252,7 @@ export function useFinanceData() {
     try {
       await saveToCloud(stateRef.current, pendingAt);
       saving.current = false;
+      if (!active.current) return;
       setCloudError(null);
       if (readLS(PENDING_KEY) === pendingAt) {
         writeLS(PENDING_KEY, null);
@@ -260,6 +264,7 @@ export function useFinanceData() {
       }
     } catch (e) {
       saving.current = false;
+      if (!active.current) return;
       fail(e, () => flushRef.current());
     }
   };
@@ -267,11 +272,27 @@ export function useFinanceData() {
   // Load the cloud copy and reconcile with local changes (newest wins).
   const syncRef = useRef<() => Promise<void>>(async () => {});
   syncRef.current = async () => {
-    if (!isCloudConfigured() || saving.current) return;
+    if (!active.current || !isCloudConfigured() || saving.current) return;
     try {
       const row = await loadFromCloud();
+      if (!active.current) return;
       const pendingAt = readLS(PENDING_KEY);
       const cloudAt = row?.updatedAt ? Date.parse(row.updatedAt) : 0;
+      if (!readLS(AUTH_SYNC_KEY)) {
+        // Safeguard the device copy before the first authenticated reconciliation.
+        const existing = readLS(STORAGE_KEY);
+        if (existing && !readLS(BACKUP_KEY)) {
+          // A backup failure must stop reconciliation rather than discard local data.
+          localStorage.setItem(BACKUP_KEY, JSON.stringify({ data: JSON.parse(existing), pendingAt }));
+        }
+        if (row && pendingAt && cloudAt < Date.parse(pendingAt) && !window.confirm('Há alterações locais mais recentes. Enviar a cópia deste aparelho à nuvem? A cópia local foi preservada. Se escolher cancelar, nenhuma alteração será enviada.')) {
+          cloudReady.current = false;
+          setCloudStatus('error');
+          setCloudError('Sincronização inicial aguardando sua confirmação.');
+          return;
+        }
+        localStorage.setItem(AUTH_SYNC_KEY, '1');
+      }
       cloudReady.current = true;
       setCloudError(null);
 
@@ -293,12 +314,14 @@ export function useFinanceData() {
         setCloudStatus('synced');
       }
     } catch (e) {
+      if (!active.current) return;
       fail(e, () => (cloudReady.current ? flushRef.current() : syncRef.current()));
     }
   };
 
   // Initial load + resync when the app comes back to the foreground or the network returns
   useEffect(() => {
+    active.current = true;
     if (!isCloudConfigured()) return;
     syncRef.current();
 
@@ -322,6 +345,9 @@ export function useFinanceData() {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('pagehide', onPageHide);
       if (retryTimer.current) clearTimeout(retryTimer.current);
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      cloudReady.current = false;
+      active.current = false;
     };
   }, []);
 

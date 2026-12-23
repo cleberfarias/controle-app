@@ -13,6 +13,7 @@ import { Relatorio } from './components/Relatorio';
 import { Financiamento } from './components/Financiamento';
 import { Transactions } from './components/Transactions';
 import './App.css';
+import { AuthGate } from './components/AuthGate';
 
 const MONTH_NAMES = [
   'Janeiro','Fevereiro','Marco','Abril','Maio','Junho',
@@ -25,7 +26,7 @@ function getMesLabel(mes: string): string {
   return (MONTH_NAMES[parseInt(mo) - 1] || mo) + ' ' + y;
 }
 
-function App() {
+export function AppContent() {
   const {
     state, mes, cloudStatus, cloudError, hasPending, retryNow, updateConfig,
     addFixa, removeFixa, updateFixa, toggleFixaPago,
@@ -186,4 +187,6 @@ function App() {
   );
 }
 
-export default App;
+export default function App() {
+  return <AuthGate><AppContent /></AuthGate>;
+}
