@@ -23,7 +23,7 @@ export function PurchaseInstallments({month}:{month:string}){
     })();return()=>{live=false;};
   },[month,refresh]);
   const rows=(snapshot?.month===month?snapshot.transactions:[]).filter(r=>installmentLabel(r)!==null);
-  return <section className="import-card" aria-label="Compras parceladas dos cartões">
+  return <section id="compras-cartoes" className="import-card" aria-label="Compras parceladas dos cartões">
     <div className="import-kicker">OPEN FINANCE · DETALHAMENTO</div>
     <h3>Compras parceladas dos cartões</h3>
     <p>Parcelas identificadas no extrato de {month.split('-').reverse().join('/')}. A quantidade após esta parcela não confirma pagamento. Os valores fazem parte das faturas e não são somados novamente ao planejamento.</p>

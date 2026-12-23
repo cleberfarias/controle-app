@@ -9,10 +9,24 @@ const bank:BankBills={latest:{month:'2026-12',synced_at:'2026-12-23T18:00:00Z',a
 test('renders automatic bill with manual estimate preserved, disallows duplicate card and links once selected',()=>{
  const link=jest.fn();
  render(<Parceladas parcs={[first,second]} mes="2027-01" addParc={jest.fn()} removeParc={jest.fn()} updateParc={jest.fn()} toggleParcPago={jest.fn()} bank={bank} linkParcCard={link}/>);
+ expect(screen.queryByLabelText('Estimativa de Cartão A')).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Editar Cartão A'}));
  expect(screen.getByLabelText('Estimativa de Cartão A')).toHaveValue(400);
  expect(screen.getByText(/R\$\s*600,00/)).toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Editar Cartão B'}));
+ expect(screen.queryByLabelText('Estimativa de Cartão A')).not.toBeInTheDocument();
  const selector=screen.getByLabelText('Fonte da fatura de Cartão B');
  expect(within(selector).getByRole('option',{name:'Banco A'})).toBeDisabled();
  fireEvent.change(selector,{target:{value:'b'}});
  expect(link).toHaveBeenCalledWith(2,'b','2027-01');
+});
+
+test('keeps manual payment directly available without opening an editor',()=>{const toggle=jest.fn();render(<Parceladas parcs={[first]} mes="2027-01" addParc={jest.fn()} removeParc={jest.fn()} updateParc={jest.fn()} toggleParcPago={toggle} bank={bank} linkParcCard={jest.fn()}/>);fireEvent.click(screen.getByRole('button',{name:'Marcar Cartão A como paga'}));expect(toggle).toHaveBeenCalledWith(1,true);expect(screen.queryByLabelText('Estimativa de Cartão A')).not.toBeInTheDocument();});
+test('keeps completed accounts accessible without crowding the active list',()=>{
+ const done={...second,tipo:'parcelada' as const,parcelaAtual:2,parcelasPagas:2};
+ render(<Parceladas parcs={[first,done]} mes="2027-01" addParc={jest.fn()} removeParc={jest.fn()} updateParc={jest.fn()} toggleParcPago={jest.fn()} bank={bank} linkParcCard={jest.fn()}/>);
+ expect(screen.queryByText('Cartão B')).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Mostrar 1 quitada(s)'}));
+ expect(screen.getByText('Cartão B')).toBeInTheDocument();
+ expect(screen.getByText('Quitada')).toBeInTheDocument();
 });
