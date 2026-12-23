@@ -37,3 +37,23 @@ test('keeps only provider installment metadata for posted card purchases',()=>{
  assert.deepEqual(normalize(card,{...purchase,creditCardMetadata:{installmentNumber:13,totalInstallments:12}},'2026-12').installment,{current:null,total:12});
  assert.equal(normalize(card,{...purchase,creditCardMetadata:{installmentNumber:1,totalInstallments:1}},'2026-12').installment,undefined);
 });
+
+test('least recently updated bank determines coverage; unknown item makes aggregate unknown',async()=>{
+ const second='00000000-0000-0000-0000-000000000099';
+ const acc2='00000000-0000-0000-0000-000000000098';
+ const selected={...env,PLUGGY_ITEM_IDS:item+','+second};
+ for(const missing of [false,true]){
+  const fetcher=async(url,options)=>{
+   const u=new URL(url);let body;
+   if(u.pathname==='/auth')body={apiKey:'test'};
+   else if(u.pathname.startsWith('/items/')){const id=u.pathname.split('/').pop();body={id,status:'UPDATED',executionStatus:'SUCCESS',connector:{name:'test'},lastUpdatedAt:id===item?'2026-12-23T10:00:00Z':missing?undefined:'2026-12-22T17:00:00Z'};}
+   else if(u.pathname==='/accounts') {const id=u.searchParams.get('itemId');body={results:[{...account,itemId:id,id:id===item?acc:acc2}],totalPages:1};}
+   else if(u.pathname==='/v2/transactions')body={results:[],next:null};
+   else throw Error('unexpected');
+   return new Response(JSON.stringify(body),{status:200});
+  };
+  const rows=await collectSnapshots({env:selected,fetcher,now});
+  assert.equal(rows[1].synced_at,now.toISOString());
+  assert.equal(rows[1].provider_synced_at,missing?null:'2026-12-22T17:00:00.000Z');
+ }
+});

@@ -21,7 +21,7 @@ export function useBankBills():BankBills {
     void(async()=>{
       try{
         const {data:auth,error:authError}=await db.auth.getUser();if(authError||!auth.user)throw Error();
-        const {data,error}=await db.from('bank_all_monthly_snapshots').select('month,synced_at,accounts,transactions,primary_synced_at,family_synced_at,family_active').eq('user_id',auth.user.id).order('month',{ascending:false}).limit(2);
+        const {data,error}=await db.from('bank_all_monthly_snapshots').select('month,synced_at,accounts,transactions,primary_synced_at,family_synced_at,family_active,primary_provider_synced_at,family_provider_synced_at').eq('user_id',auth.user.id).order('month',{ascending:false}).limit(2);
         if(error)throw Error();if(live)setHistory((data||[]) as BillSnapshot[]);
       }catch{if(live){setHistory([]);setError(true);}}
       finally{if(live)setLoading(false);}

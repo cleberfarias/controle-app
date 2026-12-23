@@ -7,7 +7,7 @@ import { suggestCategory } from '../lib/transactions';
 import {BankTransaction as Row,installmentLabel} from '../lib/purchaseInstallments';
 type CardBill={dueDate:string;closingDate:string|null;totalCents:number|null;minimumCents:number|null};
 type Summary={id:string;label:string;kind:Row['kind'];balanceCents:number|null;creditLimitCents:number|null;availableCreditLimitCents:number|null;minimumPaymentCents:number|null;dueDate:string|null;closingDate:string|null;billsAvailable:boolean;bills:CardBill[]};
-type Snapshot={month:string;transactions:Row[];accounts:Summary[];synced_at:string;family_active?:boolean;family_synced_at?:string|null;primary_synced_at?:string|null};
+type Snapshot={month:string;transactions:Row[];accounts:Summary[];synced_at:string;family_active?:boolean;family_synced_at?:string|null;primary_synced_at?:string|null;primary_provider_synced_at?:string|null;family_provider_synced_at?:string|null};
 const money=(cents:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(cents/100);
 const currentMonth=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit'}).format(new Date());
 export function BankMovements(){
@@ -39,7 +39,7 @@ export function BankMovements(){
       try{
         const {data:userData,error:userError}=await db.auth.getUser();
         if(userError||userData.user?.id!==ownerId)throw Error('invalid_session');
-        const {data,error:queryError}=await db.from('bank_all_monthly_snapshots').select('month,transactions,accounts,synced_at,family_active,family_synced_at,primary_synced_at').eq('user_id',ownerId).eq('month',month).maybeSingle();
+        const {data,error:queryError}=await db.from('bank_all_monthly_snapshots').select('month,transactions,accounts,synced_at,family_active,family_synced_at,primary_synced_at,primary_provider_synced_at,family_provider_synced_at').eq('user_id',ownerId).eq('month',month).maybeSingle();
         if(queryError)throw Error('query_failed');
         if(active)setSnapshot(data as Snapshot|null);
       }catch {if(active)setError('Não foi possível consultar os extratos. Verifique sua sessão e a disponibilidade da nuvem.');}
@@ -70,7 +70,7 @@ export function BankMovements(){
     {!ready?<p role="status">Verificando acesso…</p>:!db?<p className="import-note">Integração bancária ainda não configurada.</p>:!session?<p className="import-note">Entre na sua conta para consultar extratos.</p>:<>
       <div className="movement-toolbar">
         <label className="import-filter">Mês do extrato<input type="month" value={month} onChange={e=>{if(e.target.value){setMonth(e.target.value);resetFilters();}}}/></label>
-        {snapshot&&<div className={`movement-sync ${stale?'is-stale':''}`}><span>{stale?'Dados antigos':'Extrato importado'}</span><small>{new Date(snapshot.synced_at).toLocaleString('pt-BR')}</small></div>}
+        {snapshot&&<div className={`movement-sync ${stale?'is-stale':''}`}><span>{stale?'Dados antigos':'Extrato importado'}</span><small>Coleta do app: {new Date(snapshot.synced_at).toLocaleString('pt-BR')}</small><small>Atualização mais antiga: {snapshot.primary_provider_synced_at?new Date(snapshot.primary_provider_synced_at).toLocaleString('pt-BR'):'não informada'}</small></div>}
       </div>
       {busy?<p role="status">Consultando extrato…</p>:error?<p role="alert" className="import-error">{error}</p>:!snapshot?<p className="import-empty">Nenhum extrato importado para este mês. Aguarde a sincronização ou escolha outro mês.</p>:<>
         {stale&&<p className="movement-warning">Esta importação tem mais de 36 horas. Os valores podem estar desatualizados.</p>}

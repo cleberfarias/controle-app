@@ -3,7 +3,7 @@ import {createClient} from '@supabase/supabase-js';
 import * as webpush from 'web-push';
 import daily from '../src/lib/dailySummary.js';
 import {allowed} from './pluggy-sync.mjs';
-const {previousDay,dailySummary,isFreshForDay,summaryPayload}=daily;
+const {previousDay,dailySummary,isDailyCoverageConfirmed,summaryPayload}=daily;
 const TABLE='finance_push_subscriptions';
 const KEY_TABLE='finance_push_vapid';
 const subject='https://controle-app-one.vercel.app/';
@@ -122,9 +122,9 @@ export function createDailyHandler({env=process.env,makeDb=dbFor,provider=webpus
       const now=clock(), date=previousDay(now);
       const pending=devices.filter(d=>!d.last_sent_day||d.last_sent_day<date);
       if(!pending.length)return reply(200,{ok:true,devices:devices.length,sent:0});
-      const {data:snapshot,error:snapshotError}=await db.from('bank_monthly_snapshots').select('synced_at,transactions').eq('user_id',userId).eq('month',date.slice(0,7)).maybeSingle();
+      const {data:snapshot,error:snapshotError}=await db.from('bank_monthly_snapshots').select('synced_at,provider_synced_at,transactions').eq('user_id',userId).eq('month',date.slice(0,7)).maybeSingle();
       if(snapshotError)throw Error('snapshot_unavailable');
-      const summary=isFreshForDay(snapshot,now)&&Array.isArray(snapshot?.transactions)?dailySummary(snapshot.transactions,date):null;
+      const summary=isDailyCoverageConfirmed(snapshot,now)&&Array.isArray(snapshot?.transactions)?dailySummary(snapshot.transactions,date):null;
       const keys=await vapid(db,provider);
       let sent=0,failed=0;
       for(const device of pending){
