@@ -42,7 +42,7 @@ Antes de qualquer migração: backup privado versionado (incluindo importações
 
 ## Prioridade 3 — experiência e manutenção
 
-- Unificar mês de trabalho entre dashboard e telas; hoje `Payables.tsx` mantém seleção própria. Preferências de visualização não devem gerar gravação do estado financeiro.
+- **Implementado após revisão:** mês de trabalho unificado entre dashboard, compromissos, orçamento, investimento e relatório. A seleção permanece na interface sem gravar estado financeiro. Extratos mantêm filtro independente.
 - Validar vencimento 1–31, entradas monetárias, divisores e contagem de parcelas antes de salvar. Tratar data inválida e valores desconhecidos explicitamente.
 - `AuthGate.tsx` e armazenamento local: opção segura para limpar dados deste dispositivo somente após sincronização ou exportação confirmada; preservar alterações pendentes.
 - Acompanhar saúde de publicação, tarefas de banco e cobertura de testes (estado concorrente, histórico, calendário e erros de integração), evitando logs financeiros ou credenciais.

@@ -176,11 +176,11 @@ export function getMonthReport(state: AppState, mes: string, bank?: BillSnapshot
 
   const recsRecebidos = state.recs
     .filter(r => r.recebidoMes[mes])
-    .map(r => ({ cliente: r.cliente || 'Sem nome', valor: r.p1 + r.p2 }));
+    .map(r => ({ cliente: r.cliente || 'Sem nome', valor: (Math.round(r.p1 * 100) + Math.round(r.p2 * 100)) / 100 }));
 
-  const totalFixas = fixasPagas.reduce((s, i) => s + i.valor, 0);
-  const totalParcs = parcsPagas.reduce((s, i) => s + i.valor, 0);
-  const totalRecs = recsRecebidos.reduce((s, i) => s + i.valor, 0);
+  const totalFixas = fixasPagas.reduce((s, i) => s + Math.round(i.valor * 100), 0) / 100;
+  const totalParcs = parcsPagas.reduce((s, i) => s + Math.round(i.valor * 100), 0) / 100;
+  const totalRecs = recsRecebidos.reduce((s, i) => s + Math.round(i.valor * 100), 0) / 100;
 
   return {
     mes,
@@ -217,7 +217,7 @@ function hasMeaningfulData(s: AppState): boolean {
 
 export type CloudStatus = 'loading' | 'saving' | 'pending' | 'synced' | 'error' | 'no-config';
 
-export function useFinanceData(bank?:BillSnapshot|null) {
+export function useFinanceData(bank?:BillSnapshot|null, viewMonth?:string) {
   const [state, setState] = useState<AppState>(loadLocal);
   const [cloudStatus, setCloudStatus] = useState<CloudStatus>(isCloudConfigured() ? 'loading' : 'no-config');
   const [cloudError, setCloudError] = useState<string | null>(null);
@@ -230,7 +230,7 @@ export function useFinanceData(bank?:BillSnapshot|null) {
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const retryTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const mes = state.mes || currentMonth();
+  const mes = viewMonth || state.mes || currentMonth();
 
   const fail = (e: unknown, retry: () => void) => {
     setCloudStatus('error');
@@ -463,9 +463,9 @@ export function useFinanceData(bank?:BillSnapshot|null) {
     }));
   }, [mutate]);
 
-  const toggleRecRecebido = useCallback((id: number, checked: boolean) => {
+  const toggleRecRecebido = useCallback((id: number, checked: boolean, targetMonth?:string) => {
     mutate(prev => {
-      const m = prev.mes || currentMonth();
+      const m = targetMonth || prev.mes || currentMonth();
       return {
         ...prev,
         recs: prev.recs.map(c =>
@@ -507,8 +507,8 @@ export function useFinanceData(bank?:BillSnapshot|null) {
 
   const entrada = state.salario + state.beneficio + state.comissao;
   const invest = state.investimento;
-  const totFix = state.fixas.filter(c => isFixaAtiva(c, mes)).reduce((s, c) => s + c.valor, 0);
-  const totParc = state.parcs.filter(c => isParcAtiva(c, mes)).reduce((s, c) => s + resolveParcelAmount(c, mes, bank).share, 0);
+  const totFix = state.fixas.filter(c => isFixaAtiva(c, mes)).reduce((s, c) => s + Math.round(c.valor * 100), 0) / 100;
+  const totParc = state.parcs.filter(c => isParcAtiva(c, mes)).reduce((s, c) => s + Math.round(resolveParcelAmount(c, mes, bank).share * 100), 0) / 100;
   const totGast = totFix + totParc;
   const passar = entrada - totGast - invest;
   const totRec = state.recs.reduce((s, c) => s + c.p1 + c.p2, 0);

@@ -16,6 +16,7 @@ import { Financiamento } from './components/Financiamento';
 import { Transactions } from './components/Transactions';
 import { Payables } from './components/Payables';
 import './App.css';
+import { AppState } from './types';
 import { AuthGate } from './components/AuthGate';
 
 const MONTH_NAMES = [
@@ -31,6 +32,7 @@ function getMesLabel(mes: string): string {
 
 export function AppContent() {
   const bank=useBankBills();
+  const [workingMonth,setWorkingMonth]=useState(defaultPlanningMonth);
   const {
     state, mes, cloudStatus, cloudError, hasPending, retryNow, updateConfig,
     addFixa, removeFixa, updateFixa, toggleFixaPago,
@@ -38,11 +40,12 @@ export function AppContent() {
     addRec, removeRec, updateRec, toggleRecRecebido,
     updateFin, toggleFinPaga, addAmort, removeAmort, updateAmort,
     computed,
-  } = useFinanceData(bank.latest);
+  } = useFinanceData(bank.latest,workingMonth);
 
   const [activeTab, setActiveTab] = useState<TabId>('pay');
   const [configOpen,setConfigOpen]=useState(false);
-  const openTab=(t:TabId,month?:string)=>{if(month&&(t==='fixas'||t==='parc'))updateConfig({mes:month});setActiveTab(t);};
+  const openTab=(t:TabId,month?:string)=>{if(month)setWorkingMonth(month);setActiveTab(t);};
+  const updateBudget=(partial:Partial<AppState>)=>{const {mes:nextMonth,...financial}=partial;if(nextMonth)setWorkingMonth(nextMonth);if(Object.keys(financial).length)updateConfig(financial);};
 
   const mesLabel = getMesLabel(mes);
 
@@ -108,8 +111,8 @@ export function AppContent() {
 
       <main className="app-content">
         <TabBar activeTab={activeTab} setActiveTab={setActiveTab} />
-        {activeTab!=='pay'&&<div className="month-toolbar"><label>Mês de trabalho <input type="month" aria-label="Mês de trabalho" value={mes} onChange={e=>e.target.value&&updateConfig({mes:e.target.value})}/></label><button onClick={()=>setConfigOpen(v=>!v)} aria-expanded={configOpen}>{configOpen?'Ocultar orçamento':'Editar orçamento'}</button></div>}
-        {configOpen&&<ConfigSection state={state} updateConfig={updateConfig} />}
+        {activeTab!=='pay'&&<div className="month-toolbar"><label>Mês de trabalho <input type="month" aria-label="Mês de trabalho" value={mes} onChange={e=>e.target.value&&setWorkingMonth(e.target.value)}/></label><button onClick={()=>setConfigOpen(v=>!v)} aria-expanded={configOpen}>{configOpen?'Ocultar orçamento':'Editar orçamento'}</button></div>}
+        {configOpen&&<ConfigSection state={{...state,mes}} updateConfig={updateBudget} />}
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
@@ -118,7 +121,7 @@ export function AppContent() {
             exit={{ opacity: 0, y: -10, scale: 0.98 }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
           >
-            {activeTab === 'pay' && <Payables state={state} onOpenTab={openTab} bank={bank} onOpenConfig={()=>{setConfigOpen(v=>!v);if(!state.mes)updateConfig({mes:defaultPlanningMonth()});}} onTogglePaid={(kind,id,paid,month)=>kind==='fixas'?toggleFixaPago(id,paid,month):toggleParcPago(id,paid,month)} />}
+            {activeTab === 'pay' && <Payables state={state} onOpenTab={openTab} bank={bank} selectedMonth={mes} onMonthChange={setWorkingMonth} onOpenConfig={()=>setConfigOpen(v=>!v)} onTogglePaid={(kind,id,paid,month)=>kind==='fixas'?toggleFixaPago(id,paid,month):toggleParcPago(id,paid,month)} />}
             {activeTab === 'fixas' && (
               <ContasFixas
                 fixas={state.fixas}
@@ -126,7 +129,7 @@ export function AppContent() {
                 addFixa={addFixa}
                 removeFixa={removeFixa}
                 updateFixa={updateFixa}
-                toggleFixaPago={toggleFixaPago}
+                toggleFixaPago={(id,checked)=>toggleFixaPago(id,checked,mes)}
               />
             )}
             {activeTab === 'parc' && (
@@ -139,7 +142,7 @@ export function AppContent() {
                 updateParc={updateParc}
                 bank={bank}
                 linkParcCard={linkParcCard}
-                toggleParcPago={toggleParcPago}
+                toggleParcPago={(id,checked)=>toggleParcPago(id,checked,mes)}
               />
               <PurchaseInstallments month={mes} />
               </>
@@ -151,7 +154,7 @@ export function AppContent() {
                 addRec={addRec}
                 removeRec={removeRec}
                 updateRec={updateRec}
-                toggleRecRecebido={toggleRecRecebido}
+                toggleRecRecebido={(id,checked)=>toggleRecRecebido(id,checked,mes)}
               />
             )}
             {activeTab === 'inv' && (
