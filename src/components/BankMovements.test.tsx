@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 const mockGetSession=jest.fn();const mockGetUser=jest.fn();const mockSignIn=jest.fn();const mockSignOut=jest.fn();const mockSelect=jest.fn();let mockListener:any;
 const mockUnsubscribe=jest.fn();
@@ -10,3 +10,17 @@ beforeEach(()=>{jest.clearAllMocks();mockGetSession.mockResolvedValue({data:{ses
 test('does not query snapshots before login',async()=>{render(<BankMovements/>);await screen.findByText('Entre na sua conta para consultar extratos.');expect(mockSelect).not.toHaveBeenCalled();expect(screen.queryByText('Compra fictícia')).not.toBeInTheDocument();});
 test('authenticated user sees snapshot',async()=>{mockGetSession.mockResolvedValue({data:{session}});render(<BankMovements/>);await screen.findByText('Compra fictícia');expect(screen.getByText('Cartão fictício')).toBeInTheDocument();expect(screen.getByText('Limite disponível')).toBeInTheDocument();expect(mockGetUser).toHaveBeenCalled();});
 test('an unverified user never queries financial rows',async()=>{mockGetSession.mockResolvedValue({data:{session}});mockGetUser.mockResolvedValue({data:{user:{id:'other'}},error:null});render(<BankMovements/>);await screen.findByRole('alert');expect(mockSelect).not.toHaveBeenCalled();});
+
+test('search and type filters affect rows without altering month totals',async()=>{
+  mockGetSession.mockResolvedValue({data:{session}});
+  render(<BankMovements/>);
+  await screen.findByText('Compra fictícia');
+  expect(screen.getByText('1 de 1 movimentações')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Buscar movimentação'),{target:{value:'compra ficticia'}});
+  expect(screen.getByText('Compra fictícia')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Tipo'),{target:{value:'CREDIT'}});
+  expect(screen.queryByText('Compra fictícia')).not.toBeInTheDocument();
+  expect(screen.getByText('Débitos em conta').parentElement).toHaveTextContent(/1,00/);
+  fireEvent.click(screen.getByRole('button',{name:'Limpar filtros'}));
+  expect(screen.getByText('Compra fictícia')).toBeInTheDocument();
+});

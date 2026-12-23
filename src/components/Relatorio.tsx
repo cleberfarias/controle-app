@@ -1,206 +1,63 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { FileBarChart, ChevronDown, ChevronUp, CheckCircle2, XCircle } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { FileBarChart, ChevronDown, ChevronUp, CheckCircle2, Clock3 } from 'lucide-react';
 import { GlassCard } from './GlassCard';
 import { BillSnapshot, resolveParcelAmount } from '../lib/bankBills';
 import { AppState } from '../types';
-import { fmt, getAllMonths, getMonthReport, isPago, isRecebido } from '../hooks/useFinanceData';
+import { fmt, getAllMonths, getMonthReport, isFixaAtiva, isParcAtiva, isPago, isRecebido } from '../hooks/useFinanceData';
+import './Relatorio.css';
 
-const MONTH_NAMES = [
-  'Janeiro','Fevereiro','Marco','Abril','Maio','Junho',
-  'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'
-];
+const monthLabel = (mes:string) => new Date(mes+'-15T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+interface Props { state: AppState; mesAtual: string; bank?: BillSnapshot | null }
+type Detail = { id:number; name:string; value:number; checked:boolean; estimate?:boolean; unknown?:boolean };
 
-function mesLabel(mes: string): string {
-  const [y, mo] = mes.split('-');
-  return (MONTH_NAMES[parseInt(mo) - 1] || mo) + ' ' + y;
-}
-
-interface Props {
-  state: AppState;
-  mesAtual: string;
-  bank?:BillSnapshot|null;
+function DetailGroup({ title, records, total, received=false }: {title:string;records:Detail[];total:number;received?:boolean}) {
+  return <section className="report-detail">
+    <h4>{title}</h4>
+    {!records.length ? <p className="report-empty">Nenhum registro neste mês.</p> : records.map(record=><div className="report-line" key={record.id}>
+      <div className="report-line-name">
+        {record.checked?<CheckCircle2 className="report-ok" size={15}/>:<Clock3 className="report-pending" size={15}/>}
+        <div><strong>{record.name}</strong><small>{record.checked?(received?'Recebimento registrado':'Pagamento registrado'):'A confirmar'}{record.estimate?' · estimativa':''}</small></div>
+      </div>
+      <strong>{record.unknown?'Não informado':fmt(record.value)}</strong>
+    </div>)}
+    <div className="report-subtotal"><span>{received?'Subtotal recebido':'Subtotal pago'}</span><strong>{fmt(total)}</strong></div>
+  </section>;
 }
 
 export const Relatorio: React.FC<Props> = ({ state, mesAtual, bank }) => {
-  const months = getAllMonths(state);
+  const months = Array.from(new Set([...getAllMonths(state), mesAtual])).filter(Boolean).sort().reverse();
   const [expanded, setExpanded] = useState<string | null>(mesAtual);
-
-  if (months.length === 0) {
-    return (
-      <GlassCard hover3d={false} delay={0.1}>
-        <div className="section-header">
-          <div className="section-title"><FileBarChart size={18} /> Relatorio mensal</div>
-        </div>
-        <div className="empty-state">
-          <FileBarChart size={48} strokeWidth={1} style={{ opacity: 0.3 }} />
-          <p>Nenhum dado de pagamento registrado.</p>
-        </div>
-      </GlassCard>
-    );
-  }
-
-  return (
-    <div>
-      <GlassCard hover3d={false} delay={0.1} className="relatorio-overview">
-        <div className="section-header">
-          <div className="section-title"><FileBarChart size={18} /> Relatorio mensal</div>
-        </div>
-        <p className="hint-text">Historico de pagamentos por mes. Clique em um mes para ver detalhes.</p>
-
-        <div className="rel-months">
-          {months.map((mes, i) => {
-            const report = getMonthReport(state, mes, bank);
-            const isOpen = expanded === mes;
-            const isCurrent = mes === mesAtual;
-
-            const totalContas = state.fixas.length + state.parcs.length;
-            const totalPagas = state.fixas.filter(f => isPago(f, mes)).length +
-                               state.parcs.filter(p => isPago(p, mes)).length;
-            const pctPago = totalContas > 0 ? Math.round((totalPagas / totalContas) * 100) : 0;
-
-            return (
-              <motion.div
-                key={mes}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.05 }}
-                className="rel-month-card"
-              >
-                <button
-                  className={`rel-month-header ${isCurrent ? 'current' : ''}`}
-                  onClick={() => setExpanded(isOpen ? null : mes)}
-                >
-                  <div className="rel-month-left">
-                    <span className="rel-month-name">{mesLabel(mes)}</span>
-                    {isCurrent && <span className="rel-current-badge">Atual</span>}
-                  </div>
-                  <div className="rel-month-right">
-                    <div className="rel-month-stats">
-                      <span className="rel-stat">
-                        <span className="rel-stat-label">Pago</span>
-                        <span className="rel-stat-val val-red">{fmt(report.totalPago)}</span>
-                      </span>
-                      <span className="rel-stat">
-                        <span className="rel-stat-label">Recebido</span>
-                        <span className="rel-stat-val val-green">{fmt(report.totalRecs)}</span>
-                      </span>
-                      <span className="rel-stat">
-                        <span className="rel-stat-label">Contas</span>
-                        <span className="rel-stat-val">{totalPagas}/{totalContas}</span>
-                      </span>
-                    </div>
-                    <div className="rel-pct-bar-mini">
-                      <div className="rel-pct-fill" style={{ width: `${pctPago}%` }} />
-                    </div>
-                    {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-                  </div>
-                </button>
-
-                <AnimatePresence>
-                  {isOpen && (
-                    <motion.div
-                      className="rel-month-body"
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.3 }}
-                    >
-                      <div className="rel-detail-grid">
-                        <div className="rel-detail-section">
-                          <h4>Contas fixas</h4>
-                          {state.fixas.length === 0 ? (
-                            <p className="rel-empty">Nenhuma conta fixa</p>
-                          ) : (
-                            <div className="rel-items">
-                              {state.fixas.map(f => (
-                                <div key={f.id} className={`rel-item ${isPago(f, mes) ? 'paid' : 'unpaid'}`}>
-                                  {isPago(f, mes)
-                                    ? <CheckCircle2 size={14} className="rel-icon-ok" />
-                                    : <XCircle size={14} className="rel-icon-no" />}
-                                  <span className="rel-item-name">{f.nome || 'Sem nome'}</span>
-                                  <span className="rel-item-val">{fmt(f.valor)}</span>
-                                </div>
-                              ))}
-                              <div className="rel-subtotal">
-                                <span>Subtotal fixas pagas</span>
-                                <span className="val-red">{fmt(report.totalFixas)}</span>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="rel-detail-section">
-                          <h4>Parceladas / Divididas</h4>
-                          {state.parcs.length === 0 ? (
-                            <p className="rel-empty">Nenhuma parcelada</p>
-                          ) : (
-                            <div className="rel-items">
-                              {state.parcs.map(p => (
-                                <div key={p.id} className={`rel-item ${isPago(p, mes) ? 'paid' : 'unpaid'}`}>
-                                  {isPago(p, mes)
-                                    ? <CheckCircle2 size={14} className="rel-icon-ok" />
-                                    : <XCircle size={14} className="rel-icon-no" />}
-                                  <span className="rel-item-name">{p.nome || 'Sem nome'}</span>
-                                  <span className="rel-item-val">{fmt(resolveParcelAmount(p,mes,bank).share)}{resolveParcelAmount(p,mes,bank).source==='estimate'?' (estimativa)':''}</span>
-                                </div>
-                              ))}
-                              <div className="rel-subtotal">
-                                <span>Subtotal parceladas pagas</span>
-                                <span className="val-red">{fmt(report.totalParcs)}</span>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="rel-detail-section">
-                          <h4>A receber</h4>
-                          {state.recs.length === 0 ? (
-                            <p className="rel-empty">Nenhum recebivel</p>
-                          ) : (
-                            <div className="rel-items">
-                              {state.recs.map(r => (
-                                <div key={r.id} className={`rel-item ${isRecebido(r, mes) ? 'paid' : 'unpaid'}`}>
-                                  {isRecebido(r, mes)
-                                    ? <CheckCircle2 size={14} className="rel-icon-ok" />
-                                    : <XCircle size={14} className="rel-icon-no" />}
-                                  <span className="rel-item-name">{r.cliente || 'Sem nome'}</span>
-                                  <span className="rel-item-val">{fmt(r.p1 + r.p2)}</span>
-                                </div>
-                              ))}
-                              <div className="rel-subtotal">
-                                <span>Subtotal recebido</span>
-                                <span className="val-green">{fmt(report.totalRecs)}</span>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="rel-grand-total">
-                        <div className="rel-gt-row">
-                          <span>Total pago no mes</span>
-                          <span className="val-red" style={{ fontSize: 18, fontWeight: 700 }}>{fmt(report.totalPago)}</span>
-                        </div>
-                        <div className="rel-gt-row">
-                          <span>Total recebido no mes</span>
-                          <span className="val-green" style={{ fontSize: 18, fontWeight: 700 }}>{fmt(report.totalRecs)}</span>
-                        </div>
-                        <div className="rel-gt-row rel-gt-balance">
-                          <span>Saldo (recebido - pago)</span>
-                          <span style={{ fontSize: 20, fontWeight: 700, color: (report.totalRecs - report.totalPago) >= 0 ? '#10b981' : '#ef4444' }}>
-                            {fmt(report.totalRecs - report.totalPago)}
-                          </span>
-                        </div>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </motion.div>
-            );
-          })}
-        </div>
-      </GlassCard>
+  useEffect(()=>setExpanded(mesAtual),[mesAtual]);
+  return <GlassCard hover3d={false} delay={0.1} className="report-manager">
+    <header className="report-heading"><small><FileBarChart size={15}/> HISTÓRICO DO CONTROLE</small><h2>Relatório mensal</h2><p>Veja os pagamentos e recebimentos que você marcou em cada mês.</p></header>
+    <p className="report-warning" role="note">Os valores são reconstruídos com o cadastro atual e as faturas disponíveis. Alterações de valores, exclusões e faturas antigas indisponíveis podem modificar meses anteriores. Não é um extrato bancário nem um histórico fechado.</p>
+    <div className="report-month-list">
+      {months.map(mes=>{
+        const report=getMonthReport(state,mes,bank);
+        const fixed=state.fixas.filter(f=>isFixaAtiva(f,mes)||isPago(f,mes));
+        const parcels=state.parcs.filter(p=>isParcAtiva(p,mes)||isPago(p,mes));
+        const count=fixed.length+parcels.length;
+        const paidCount=fixed.filter(f=>isPago(f,mes)).length+parcels.filter(p=>isPago(p,mes)).length;
+        const open=expanded===mes;
+        return <article className="report-month" key={mes}>
+          <button type="button" className="report-month-header" aria-expanded={open} onClick={()=>setExpanded(open?null:mes)}>
+            <span className="report-month-title">{monthLabel(mes)} {mes===mesAtual&&<small>Mês selecionado</small>}</span>
+            {open?<ChevronUp size={18}/>:<ChevronDown size={18}/>}
+          </button>
+          <div className="report-month-summary">
+            <div><small>Pago registrado</small><strong>{fmt(report.totalPago)}</strong></div>
+            <div><small>Recebido registrado</small><strong className="report-ok">{fmt(report.totalRecs)}</strong></div>
+            <div><small>Diferença registrada</small><strong className={report.totalRecs-report.totalPago<0?'report-negative':'report-ok'}>{fmt(report.totalRecs-report.totalPago)}</strong></div>
+          </div>
+          <div className="report-progress-summary"><span>{paidCount} de {count} contas marcadas como pagas</span><div className="report-progress" role="progressbar" aria-label={`Contas pagas em ${monthLabel(mes)}`} aria-valuemin={0} aria-valuemax={Math.max(1,count)} aria-valuenow={paidCount}><span style={{width:`${count?paidCount/count*100:0}%`}}/></div></div>
+          {open&&<div className="report-details">
+            <DetailGroup title="Contas fixas" records={fixed.map(f=>({id:f.id,name:f.nome||'Sem nome',value:f.valor,checked:isPago(f,mes),estimate:f.tipo==='variavel',unknown:!f.valor}))} total={report.totalFixas}/>
+            <DetailGroup title="Parceladas / divididas" records={parcels.map(p=>{const value=resolveParcelAmount(p,mes,bank);return {id:p.id,name:p.nome||'Sem nome',value:value.share,checked:isPago(p,mes),estimate:value.source==='estimate'||(value.source==='manual'&&p.tipo==='dividida')};})} total={report.totalParcs}/>
+            <DetailGroup title="A receber" received records={state.recs.map(r=>({id:r.id,name:r.cliente||'Sem nome',value:r.p1+r.p2,checked:isRecebido(r,mes)}))} total={report.totalRecs}/>
+          </div>}
+        </article>;
+      })}
+      {!months.length&&<p className="report-empty">Nenhum mês disponível. Selecione um mês de trabalho.</p>}
     </div>
-  );
+  </GlassCard>;
 };

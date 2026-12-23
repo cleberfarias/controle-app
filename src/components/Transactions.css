@@ -32,3 +32,67 @@
 @media(max-width:600px){.import-card{padding:14px}.import-fields{grid-template-columns:1fr}.import-row{grid-template-columns:auto minmax(0,1fr) auto}.import-row select{grid-column:2/-1}.import-row.saved{grid-template-columns:minmax(0,1fr) auto}.import-row.saved select{grid-column:1}.import-row.saved button{grid-column:2}.import-totals>div{padding:8px}.import-totals strong{font-size:13px}}
 
 .bank-account-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:12px;margin:12px 0 24px}.bank-account-card{border:1px solid rgba(148,163,184,.3);border-radius:14px;padding:16px;background:rgba(15,23,42,.6)}.bank-account-card small{font-size:11px;letter-spacing:.08em;color:#93c5fd}.bank-account-card h4{margin:8px 0 18px;font-size:16px}.bank-account-card>span{display:block;font-size:13px;color:#a1afc5}.bank-account-card>strong{display:block;font-size:23px;margin:5px 0 14px;color:#5eead4}.bank-credit-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:12px;color:#a1afc5}.bank-credit-grid strong{display:block;color:#f1f5f9;font-size:14px;margin-top:4px}.bank-account-card h5{margin:16px 0 8px}.bank-bill{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:7px 0;border-top:1px solid rgba(148,163,184,.2)}
+
+/* Movement ledger: read-only Open Finance first, local files secondary. */
+.import-card{min-width:0}
+.movement-title{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.movement-title>div{min-width:0;flex:1}
+.movement-title .import-kicker{display:flex;align-items:center;gap:5px;color:#92d9d2;letter-spacing:.07em}
+.movement-title h2{font-size:21px;letter-spacing:-.025em}
+.movement-title h3{font-size:18px}
+.import-card button,.import-card select,.import-card input:not([type=checkbox]){box-sizing:border-box;min-height:44px}
+.import-card button{font-weight:600}
+.import-card .movement-refresh{display:inline-flex;gap:6px;align-items:center;white-space:nowrap;flex-shrink:0;background:#294a58;border-color:#437a81;color:#e3f9f3}
+.movement-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;border-bottom:1px solid #34435f}
+.movement-toolbar .import-filter{flex:1;min-width:0;margin:10px 0;max-width:190px}
+.import-card input[type=month]{appearance:none;-webkit-appearance:none;min-width:0;min-inline-size:0;-webkit-min-logical-width:0;width:100%;text-align:left;color-scheme:dark}
+.import-card input[type=month]::-webkit-date-and-time-value{text-align:left;min-width:0}
+.movement-sync{display:grid;gap:3px;padding:8px 0;justify-items:end;color:#a1e2d6;min-width:0;text-align:right}
+.movement-sync span{font-size:12px;font-weight:600}
+.movement-sync small{font-size:11px;color:#b2bfd3;overflow-wrap:anywhere}
+.movement-sync.is-stale,.movement-warning{color:#e8c37e}
+.import-card .movement-warning{color:#e8c37e;border-left:3px solid #e8c37e;padding:7px 9px;background:#3c352c;border-radius:6px}
+.movement-subhead{display:flex;align-items:center;gap:7px;margin-top:16px;color:#c3cfdf;flex-wrap:wrap}
+.movement-subhead h3{margin:0;flex:1;font-size:16px}
+.movement-subhead>span{font-size:11px;color:#aebed3}
+.import-card .movement-caption{font-size:11px;color:#aebed3;margin:7px 0}
+.movement-info{margin:10px 0;color:#a5e4d9;font-size:12px}
+.movement-info summary{padding:6px 0;cursor:pointer;min-height:28px;line-height:1.5}
+.movement-info p{font-size:12px}
+.bank-account-grid{grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px;margin-bottom:18px}
+.bank-account-card{min-width:0;background:#172238;border-color:#374761;border-radius:12px;padding:12px}
+.bank-account-card h4{overflow-wrap:anywhere;margin:7px 0 12px}
+.bank-account-card>strong{font-size:21px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.bank-account-card>strong.bank-unknown{color:#e8c37e;font-size:15px}
+.bank-account-card>strong.bank-negative{color:#fda4af}
+.bank-credit-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.bank-credit-grid strong,.bank-bill strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.bank-bills{margin:8px 0 0;border-top:1px solid #34435f;padding-top:6px}
+.bank-bill{align-items:start;color:#becde0}
+.movement-filters{display:grid;grid-template-columns:minmax(170px,2fr) minmax(100px,1fr) minmax(135px,1fr);gap:9px;margin:12px 0}
+.movement-filters label{display:grid;min-width:0;gap:6px;font-size:11px;color:#c1cfe0}
+.movement-filters select{width:100%;text-overflow:ellipsis;min-width:0}
+.movement-search span{display:flex;align-items:center;gap:6px;padding-left:8px;background:var(--bg-secondary);border:1px solid var(--glass-border);border-radius:9px}
+.movement-search span svg{flex-shrink:0;color:#aebed3}
+.movement-search span input{border:0!important;padding-left:0!important;width:100%;flex:1;background:transparent!important}
+.movement-filter-status{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:#bac7db;margin:6px 0}
+.movement-filter-status button{padding:5px 9px!important;min-height:40px}
+.bank-ledger{margin:8px 0}
+.bank-ledger-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;min-width:0;padding:11px 12px;border:1px solid #374761;background:#172238;border-radius:10px}
+.bank-ledger-row .import-description{flex:1;min-width:0}
+.bank-ledger-row .import-description>strong{font-size:14px;line-height:1.35}
+.bank-ledger-row>strong{flex:0 0 auto;max-width:43%;font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}
+.movement-meta{display:flex;gap:5px;flex-wrap:wrap;margin-top:3px}
+.movement-meta>span{font-size:10px;background:#24314a;color:#bccce2;border-radius:4px;padding:3px 5px;overflow-wrap:anywhere}
+.movement-more{width:100%}
+.manual-filters{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+@media(max-width:760px){.movement-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.movement-filters .movement-search{grid-column:1/-1}.manual-filters{grid-template-columns:1fr}.movement-title h2{font-size:18px}.movement-title .import-kicker{font-size:9px}.movement-title button{padding-inline:9px}.import-card .import-header,.import-card .import-actions{flex-wrap:wrap}}
+@media(max-width:350px){.movement-title{gap:6px}.movement-refresh{font-size:11px!important}.movement-refresh svg{width:13px}.movement-toolbar .import-filter{max-width:157px}.movement-sync{justify-items:start;text-align:left}.import-totals{grid-template-columns:1fr}.import-totals>div{flex-direction:row;justify-content:space-between;align-items:center}.bank-ledger-row{padding:9px}}
+.movement-accounts{margin:12px 0 18px;border:1px solid #374761;background:#172238;border-radius:11px;padding:0 12px}
+.movement-accounts>summary{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:44px;color:#dbe7f5;list-style:none}
+.movement-accounts>summary::-webkit-details-marker{display:none}
+.movement-accounts>summary strong{flex:1;min-width:0;font-size:14px}
+.movement-accounts>summary span{color:#b8c7da;font-size:11px}
+.movement-accounts>summary::after{content:'▾';color:#9cded3}
+.movement-accounts[open]>summary::after{content:'▴'}
+.movement-accounts .bank-account-grid{margin-bottom:12px}
