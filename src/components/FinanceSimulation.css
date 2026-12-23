@@ -45,3 +45,8 @@
   .finance-simulation .resumo-row{font-size:12px}
   .finance-simulation .resumo-row>span:last-child{max-width:50%}
 }
+@media(max-width:420px){
+  .finance-simulation .sim-result-card .resumo-total{display:grid;gap:5px}
+  .finance-simulation .sim-result-card .resumo-total>span:last-child{max-width:none;text-align:left}
+  .finance-simulation .config-grid:has(#fin-control-13){grid-template-columns:1fr}
+}
