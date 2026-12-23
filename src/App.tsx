@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { DollarSign, Cloud, CloudOff, Loader2 } from 'lucide-react';
+import { useBankBills } from './hooks/useBankBills';
 import { useFinanceData } from './hooks/useFinanceData';
 import { SummaryCards } from './components/SummaryCards';
 import { ConfigSection } from './components/ConfigSection';
@@ -28,14 +29,15 @@ function getMesLabel(mes: string): string {
 }
 
 export function AppContent() {
+  const bank=useBankBills();
   const {
     state, mes, cloudStatus, cloudError, hasPending, retryNow, updateConfig,
     addFixa, removeFixa, updateFixa, toggleFixaPago,
-    addParc, removeParc, updateParc, toggleParcPago,
+    addParc, removeParc, updateParc, linkParcCard, toggleParcPago,
     addRec, removeRec, updateRec, toggleRecRecebido,
     updateFin, toggleFinPaga, addAmort, removeAmort, updateAmort,
     computed,
-  } = useFinanceData();
+  } = useFinanceData(bank.latest);
 
   const [activeTab, setActiveTab] = useState<TabId>('pay');
 
@@ -125,7 +127,7 @@ export function AppContent() {
             exit={{ opacity: 0, y: -10, scale: 0.98 }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
           >
-            {activeTab === 'pay' && <Payables state={state} onOpenTab={setActiveTab} />}
+            {activeTab === 'pay' && <Payables state={state} onOpenTab={setActiveTab} bank={bank} />}
             {activeTab === 'fixas' && (
               <ContasFixas
                 fixas={state.fixas}
@@ -143,6 +145,8 @@ export function AppContent() {
                 addParc={addParc}
                 removeParc={removeParc}
                 updateParc={updateParc}
+                bank={bank}
+                linkParcCard={linkParcCard}
                 toggleParcPago={toggleParcPago}
               />
             )}
@@ -182,7 +186,7 @@ export function AppContent() {
             )}
             {activeTab === 'mov' && <Transactions />}
             {activeTab === 'rel' && (
-              <Relatorio state={state} mesAtual={mes} />
+              <Relatorio state={state} mesAtual={mes} bank={bank.latest} />
             )}
           </motion.div>
         </AnimatePresence>

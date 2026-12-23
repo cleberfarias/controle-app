@@ -2,8 +2,9 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, X, CreditCard } from 'lucide-react';
 import { GlassCard } from './GlassCard';
+import { BankBills, resolveParcelAmount } from '../lib/bankBills';
 import { Parcelada } from '../types';
-import { fmt, meuValParc, isPago, isParcAtiva, isParcFutura, parcPagasAte, parcBaseFromPagas } from '../hooks/useFinanceData';
+import { fmt, isPago, isParcAtiva, isParcFutura, parcPagasAte, parcBaseFromPagas } from '../hooks/useFinanceData';
 
 interface Props {
   parcs: Parcelada[];
@@ -11,11 +12,14 @@ interface Props {
   addParc: () => void;
   removeParc: (id: number) => void;
   updateParc: (id: number, field: string, value: any) => void;
+  bank:BankBills;
+  linkParcCard:(id:number,cardId:string,start:string)=>void;
   toggleParcPago: (id: number, checked: boolean) => void;
 }
 
-export const Parceladas: React.FC<Props> = ({ parcs, mes, addParc, removeParc, updateParc, toggleParcPago }) => {
-  const total = parcs.filter(c => isParcAtiva(c, mes)).reduce((s, c) => s + meuValParc(c), 0);
+export const Parceladas: React.FC<Props> = ({ parcs, mes, addParc, removeParc, updateParc, bank, linkParcCard, toggleParcPago }) => {
+  const total = parcs.filter(c => isParcAtiva(c, mes)).reduce((s, c) => s + resolveParcelAmount(c, mes, bank.latest).share, 0);
+  const cards=(bank.latest?.accounts||[]).filter(a=>a.kind==='CREDIT');
   const pm = (v: string) => parseFloat(v.replace(',', '.')) || 0;
 
   return (
@@ -43,6 +47,14 @@ export const Parceladas: React.FC<Props> = ({ parcs, mes, addParc, removeParc, u
         Use <strong>1º mês</strong> para contas que só começam a ser pagas mais adiante.
       </p>
 
+      <div className="hint-text">
+        <strong>Fatura automática:</strong> vincule cada conta que representa uma fatura inteira ao cartão correspondente.
+        O valor do banco substitui a estimativa somente no mês do vencimento, mantendo sua divisão e a marcação de pagamento.
+        Sem fatura, permanece o valor manual. Não vincule compras individuais.
+        <button type="button" className="btn-add-3d" disabled={bank.loading} onClick={bank.refresh}>Atualizar faturas</button>
+        {bank.latest && <span> Última importação: {new Date(bank.latest.synced_at).toLocaleString('pt-BR')}{Date.now()-Date.parse(bank.latest.synced_at)>36*3600*1000?' (pode estar desatualizada)':''}.</span>}
+        {bank.error && <span> Faturas indisponíveis, usando estimativas.</span>}
+      </div>
       {parcs.length === 0 ? (
         <div className="empty-state">
           <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 200 }}>
@@ -70,7 +82,8 @@ export const Parceladas: React.FC<Props> = ({ parcs, mes, addParc, removeParc, u
             <tbody>
               <AnimatePresence>
                 {parcs.map(c => {
-                  const mv = meuValParc(c);
+                  const value = resolveParcelAmount(c,mes,bank.latest);
+                  const mv = value.share;
                   const isDi = c.tipo === 'dividida';
                   const pago = isPago(c, mes);
                   const ativa = isParcAtiva(c, mes);
@@ -88,6 +101,15 @@ export const Parceladas: React.FC<Props> = ({ parcs, mes, addParc, removeParc, u
                     >
                       <td>
                         <input type="text" value={c.nome} placeholder="Ex: C6, Nubank..." onChange={e => updateParc(c.id, 'nome', e.target.value)} />
+                        <label className="hint-text" style={{display:'block',marginTop:6}}>
+                          Fonte da fatura
+                          <select aria-label={`Fonte da fatura de ${c.nome||'conta'}`} value={c.bankCardId||''} onChange={e=>linkParcCard(c.id,e.target.value,mes)}>
+                            <option value="">Manual</option>
+                            {c.bankCardId&&!cards.some(a=>a.id===c.bankCardId)&&<option value={c.bankCardId}>Cartão vinculado indisponível</option>}
+                            {cards.map(a=><option key={a.id} value={a.id} disabled={parcs.some(p=>p.id!==c.id&&p.bankCardId===a.id)}>{a.label}</option>)}
+                          </select>
+                        </label>
+                        {c.bankCardId&&<small className="muted-cell">Automático desde {c.bankLinkStart||'o cadastro'}</small>}
                       </td>
                       <td>
                         <select value={c.tipo} onChange={e => updateParc(c.id, 'tipo', e.target.value)}>
@@ -96,7 +118,11 @@ export const Parceladas: React.FC<Props> = ({ parcs, mes, addParc, removeParc, u
                         </select>
                       </td>
                       <td>
-                        <input type="number" value={c.valorTotal || ''} placeholder="Total" onChange={e => updateParc(c.id, 'valorTotal', pm(e.target.value))} />
+                        {value.source==='bank'&&<strong>{fmt(value.total)}</strong>}
+                        {c.bankCardId&&<small style={{display:'block'}}>Estimativa manual</small>}
+                        <input type="number" aria-label={`Estimativa de ${c.nome||'conta'}`} value={c.valorTotal || ''} placeholder="Total" onChange={e => updateParc(c.id, 'valorTotal', pm(e.target.value))} />
+                        {value.source==='bank'&&<small style={{display:'block'}}>Fatura do banco · vence {value.due?.split('-').reverse().join('/')}</small>}
+                        {value.source==='estimate'&&<small style={{display:'block'}}>Aguardando fatura do mês</small>}
                       </td>
                       <td>
                         <div className="divisor-cell">
