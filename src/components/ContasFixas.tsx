@@ -48,7 +48,7 @@ export const ContasFixas: React.FC<Props> = ({ fixas, mes, addFixa, removeFixa, 
           <p>Nenhuma conta fixa cadastrada.</p>
         </div>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap responsive-finance-table">
           <table>
             <thead>
               <tr>
@@ -76,31 +76,31 @@ export const ContasFixas: React.FC<Props> = ({ fixas, mes, addFixa, removeFixa, 
                       className={pago ? 'row-paid' : futura ? 'row-future' : ''}
                       title={futura ? `Passa a contar a partir de ${c.mesInicio}` : ''}
                     >
-                      <td>
+                      <td data-label="Nome">
                         <input type="text" value={c.nome} placeholder="Ex: Internet, Agua..." onChange={e => updateFixa(c.id, 'nome', e.target.value)} />
                       </td>
-                      <td>
+                      <td data-label="Valor">
                         <input type="number" value={c.valor || ''} placeholder="0,00" onChange={e => updateFixa(c.id, 'valor', pm(e.target.value))} />
                       </td>
-                      <td>
+                      <td data-label="Tipo">
                         <select value={c.tipo} onChange={e => updateFixa(c.id, 'tipo', e.target.value)}>
                           <option value="fixa">Fixa</option>
                           <option value="variavel">Variavel</option>
                         </select>
                       </td>
-                      <td>
+                      <td data-label="Vencimento">
                         <input type="text" value={c.venc} placeholder="dia 10" style={{ maxWidth: 90 }} onChange={e => updateFixa(c.id, 'venc', e.target.value)} />
                       </td>
-                      <td>
+                      <td data-label="Início">
                         <input type="month" value={c.mesInicio || ''} style={{ maxWidth: 130 }} onChange={e => updateFixa(c.id, 'mesInicio', e.target.value)} />
                       </td>
-                      <td className="center">
+                      <td data-label="Pago?" className="center">
                         <label className="checkbox-3d">
                           <input type="checkbox" checked={pago} onChange={e => toggleFixaPago(c.id, e.target.checked)} />
                           <span className="checkmark" />
                         </label>
                       </td>
-                      <td>
+                      <td data-label="Excluir">
                         <motion.button className="btn-del-3d" onClick={() => removeFixa(c.id)} whileHover={{ scale: 1.1, rotate: 90 }} whileTap={{ scale: 0.9 }}>
                           <X size={14} />
                         </motion.button>

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { DollarSign, Cloud, CloudOff, Loader2 } from 'lucide-react';
 import { useBankBills } from './hooks/useBankBills';
+import { defaultPlanningMonth } from './lib/payables';
 import { useFinanceData } from './hooks/useFinanceData';
 import { SummaryCards } from './components/SummaryCards';
 import { ConfigSection } from './components/ConfigSection';
@@ -41,6 +42,8 @@ export function AppContent() {
   } = useFinanceData(bank.latest);
 
   const [activeTab, setActiveTab] = useState<TabId>('pay');
+  const [configOpen,setConfigOpen]=useState(false);
+  const openTab=(t:TabId,month?:string)=>{if(month&&(t==='fixas'||t==='parc'))updateConfig({mes:month});setActiveTab(t);};
 
   const mesLabel = getMesLabel(mes);
 
@@ -68,7 +71,7 @@ export function AppContent() {
         </motion.div>
         <div style={{ flex: 1 }}>
           <div className="header-title">Controle Financeiro</div>
-          <div className="header-sub">{activeTab==='pay'?'Planejamento mensal':mesLabel}</div>
+          <div className="header-sub">{activeTab==='pay'?'Visão geral das finanças':mesLabel}</div>
         </div>
         <button
           type="button"
@@ -105,21 +108,10 @@ export function AppContent() {
       )}
 
       <main className="app-content">
-        {activeTab!=='pay'&&<>
-        <SummaryCards
-          entrada={computed.entrada}
-          totGast={computed.totGast}
-          invest={computed.invest}
-          passar={computed.passar}
-          poupancaTotal={computed.poupancaTotal}
-          totRec={computed.totRec}
-        />
-
-        <ConfigSection state={state} updateConfig={updateConfig} />
-        </>}
-
         <TabBar activeTab={activeTab} setActiveTab={setActiveTab} />
-
+        {activeTab!=='pay'&&<div className="month-toolbar"><label>Mês de trabalho <input type="month" aria-label="Mês de trabalho" value={mes} onChange={e=>e.target.value&&updateConfig({mes:e.target.value})}/></label><button onClick={()=>setConfigOpen(v=>!v)} aria-expanded={configOpen}>{configOpen?'Ocultar orçamento':'Editar orçamento'}</button></div>}
+        {configOpen&&<ConfigSection state={state} updateConfig={updateConfig} />}
+        {activeTab==='inv'&&<SummaryCards entrada={computed.entrada} totGast={computed.totGast} invest={computed.invest} passar={computed.passar} poupancaTotal={computed.poupancaTotal} totRec={computed.totRec}/>}
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
@@ -128,7 +120,7 @@ export function AppContent() {
             exit={{ opacity: 0, y: -10, scale: 0.98 }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
           >
-            {activeTab === 'pay' && <Payables state={state} onOpenTab={setActiveTab} bank={bank} />}
+            {activeTab === 'pay' && <Payables state={state} onOpenTab={openTab} bank={bank} onOpenConfig={()=>{setConfigOpen(v=>!v);if(!state.mes)updateConfig({mes:defaultPlanningMonth()});}} onTogglePaid={(kind,id,paid,month)=>kind==='fixas'?toggleFixaPago(id,paid,month):toggleParcPago(id,paid,month)} />}
             {activeTab === 'fixas' && (
               <ContasFixas
                 fixas={state.fixas}
