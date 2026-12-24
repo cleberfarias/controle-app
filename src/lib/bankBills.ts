@@ -4,7 +4,7 @@ export type BankBill = {dueDate:string;closingDate:string|null;totalCents:number
 export type PendingCardTransaction = BankTransaction & {status:'PENDING';billPostDate?:string};
 export type BillAccount = {id:string;label:string;kind:'BANK'|'CREDIT';dueDate:string|null;closingDate?:string|null;billsAvailable:boolean;bills:BankBill[];balanceCents?:number|null;creditLimitCents?:number|null;availableCreditLimitCents?:number|null;pendingCardTransactions?:PendingCardTransaction[];pendingCoverage?:{from:string;to:string;complete:boolean}};
 export type BillSnapshot = {accounts:BillAccount[];synced_at:string;month:string;transactions?:BankTransaction[];primary_synced_at?:string|null;family_synced_at?:string|null;family_active?:boolean;primary_provider_synced_at?:string|null;family_provider_synced_at?:string|null};
-export type BankBills = {latest:BillSnapshot|null;history?:BillSnapshot[];loading:boolean;error:boolean;refresh:()=>void};
+export type BankBills = {latest:BillSnapshot|null;history?:BillSnapshot[];loading:boolean;error:boolean;refresh:()=>void;syncNow?:()=>Promise<void>;syncing?:boolean;syncFeedback?:string};
 export type BillSource = 'bank'|'open'|'estimate'|'manual';
 const validAmount=(v:number|null|undefined):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
 const validDate=(v:string|null|undefined):v is string=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;

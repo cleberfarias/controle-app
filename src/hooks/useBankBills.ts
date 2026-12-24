@@ -6,7 +6,26 @@ export function useBankBills():BankBills {
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState(false);
   const [version,setVersion]=useState(0);
+  const [syncing,setSyncing]=useState(false);
+  const [syncFeedback,setSyncFeedback]=useState('');
   const refresh=useCallback(()=>setVersion(v=>v+1),[]);
+  const syncNow=useCallback(async()=>{
+    if(syncing)return;
+    setSyncing(true);setSyncFeedback('');
+    try{
+      const db=getSupabaseClient();
+      const {data}=await db?.auth.getSession()||{data:{session:null}};
+      const token=data.session?.access_token;
+      if(!token)throw Error('Entre na sua conta para sincronizar.');
+      const res=await fetch('/api/bank-refresh',{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+token}});
+      if(res.status===429)throw Error('Aguarde 30 minutos entre coletas manuais. Até 4 por dia.');
+      if(res.status===409)throw Error('A coleta automática ocorre pela manhã. Consulte após as 12h.');
+      if(!res.ok)throw Error('Não foi possível concluir a coleta. Mantidos os últimos dados.');
+      const result=await res.json();
+      setSyncFeedback(result.personal==='failed'||result.family==='failed'?'Uma fonte não foi coletada; mantidos seus últimos dados.':'Coleta concluída. Os valores só mudam se o banco tiver disponibilizado dados novos.');
+    }catch(e){setSyncFeedback(e instanceof Error?e.message:'Falha na consulta.');}
+    finally{setSyncing(false);refresh();}
+  },[refresh,syncing]);
   useEffect(()=>{
     const onVisible=()=>{if(document.visibilityState==='visible')refresh();};
     document.addEventListener('visibilitychange',onVisible);
@@ -28,5 +47,5 @@ export function useBankBills():BankBills {
     })();
     return()=>{live=false;};
   },[version]);
-  return {latest:history[0]||null,history,loading,error,refresh};
+  return {latest:history[0]||null,history,loading,error,refresh,syncNow,syncing,syncFeedback};
 }
