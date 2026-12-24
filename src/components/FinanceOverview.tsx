@@ -48,7 +48,7 @@ export function CardOverview({state,month,bank,onOpenTab}:{state:AppState;month:
        const bill=resolveCardBill(a,m);
        const real=bill?.totalCents??null;
        const predicted=linked&&(linked.tipo==='dividida'||!linked.parcelaAtual||(lastManual!=null&&m<=lastManual))&&(!linked.mesInicio||m>=linked.mesInicio)?Math.round(resolveParcelAmount(linked,m,bank.latest).share*100):null;
-       return <div key={m}><span>{monthText(m)}</span><strong>{real!=null?money(real):predicted!=null?money(predicted):'—'}</strong><small className={real!=null?'bank-real':'bank-estimate'}>{real!=null?(bill?.source==='open'?'Saldo parcial informado':'Fatura real'):predicted!=null?'Minha estimativa':'Não informada'}</small></div>;
+       return <div key={m}><span>{monthText(m)}</span><strong>{real!=null?money(real):predicted!=null?money(predicted):'—'}</strong><small className={real!=null?'bank-real':'bank-estimate'}>{real!=null?'Fatura real':predicted!=null?'Minha estimativa':'Não informada'}</small></div>;
       })}</div>
       {latestBill&&<div className="last-bill">Última fatura: {money(latestBill.totalCents)} · {latestBill.dueDate.split('-').reverse().join('/')}</div>}
       <div className="card-end"><div><small>Última compra parcelada identificada</small><strong>{lastObserved?monthText(lastObserved):'Não informada pelo banco'}</strong></div>{lastManual&&<div><small>Fim previsto no cadastro</small><strong>{monthText(lastManual)}</strong></div>}</div>

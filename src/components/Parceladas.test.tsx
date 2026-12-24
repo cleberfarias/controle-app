@@ -31,11 +31,13 @@ test('keeps completed accounts accessible without crowding the active list',()=>
  expect(screen.getByText('Quitada')).toBeInTheDocument();
 });
 
-test('displays full open balance and divided share before closing, without assigning it to another month',()=>{
+test('displays an unverified card balance as reference, never as the invoice or divided share',()=>{
  const open:BankBills={...bank,latest:{...bank.latest!,accounts:[{...bank.latest!.accounts[0],balanceCents:80000,bills:[]}]}};
  const props={parcs:[first],mes:'2027-01',addParc:jest.fn(),removeParc:jest.fn(),updateParc:jest.fn(),toggleParcPago:jest.fn(),bank:open,linkParcCard:jest.fn()};
  const {rerender}=render(<Parceladas {...props}/>);
- expect(screen.getByText('Fatura em aberto · pode mudar')).toBeInTheDocument();
+ expect(screen.getByText('Estimativa · aguardando fatura')).toBeInTheDocument();
+ expect(within(screen.getByText('Minha parte').parentElement!).getByText(/R\$\s*200,00/)).toBeInTheDocument();
+ expect(screen.getByText('Saldo informado pelo banco (não confirmado como fatura)')).toBeInTheDocument();
  expect(screen.getByText(/R\$\s*800,00/)).toBeInTheDocument();
  expect(screen.getByText('Venc. informado: 10/01/2027')).toBeInTheDocument();
  rerender(<Parceladas {...props} mes="2027-02"/>);
