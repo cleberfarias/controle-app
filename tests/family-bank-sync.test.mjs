@@ -4,7 +4,7 @@ import {createFamilyHandler,labelFamilyRows} from '../server/family-bank-sync.mj
 const owner='00000000-0000-0000-0000-000000000001', primary='00000000-0000-0000-0000-000000000002', spouse='00000000-0000-0000-0000-000000000003', card='00000000-0000-0000-0000-000000000004',bank='00000000-0000-0000-0000-000000000005',txid='00000000-0000-0000-0000-000000000006';
 const secret='fixture-secret-longer-than-32-characters';
 const env={CRON_SECRET:secret,REACT_APP_SUPABASE_URL:'https://fixture.supabase.co',BANK_SUPABASE_SERVICE_ROLE_KEY:'service-only',BANK_OWNER_USER_ID:owner,PLUGGY_CLIENT_ID:'primary-id',PLUGGY_ITEM_IDS:primary,FAMILY_BANK_SYNC_ENABLED:'true',FAMILY_PLUGGY_CLIENT_ID:'family-id',FAMILY_PLUGGY_CLIENT_SECRET:'family-secret',FAMILY_PLUGGY_ITEM_ID:spouse};
-const consent={scope:'credit',consent_at:'2026-12-23T12:00:00Z'};
+const consent={scope:'credit',provider_item_id:spouse,consent_at:'2026-12-23T12:00:00Z'};
 const key='fixture-ephemeral';
 const now=new Date('2026-12-23T14:00:00Z');
 const request=(auth=secret)=>new Request('https://test.invalid/api/family-bank-sync',{headers:{authorization:'Bearer '+auth}});
@@ -12,7 +12,7 @@ function fixture(opts={}){
  const calls=[];let checks=0;
  const fetcher=async(url,options)=>{
   calls.push({url,options});const u=new URL(url);let body;
-  if(u.pathname==='/rest/v1/finance_family_bank_access'){checks++;body=opts.noConsent||opts.revoked&&checks>1?[]:[{...consent,scope:opts.scope||'credit'}];}
+  if(u.pathname==='/rest/v1/finance_family_bank_access'){checks++;body=opts.noConsent||opts.revoked&&checks>1?[]:[{...consent,scope:opts.scope||'credit',provider_item_id:opts.mismatchItem?primary:opts.changedItem&&checks>1?primary:spouse}];}
   else if(u.pathname==='/auth'){assert.deepEqual(JSON.parse(options.body),{clientId:'family-id',clientSecret:'family-secret'});body={apiKey:key};}
   else if(u.pathname.startsWith('/items/'))body={id:spouse,status:opts.status||'UPDATED',executionStatus:'SUCCESS',connector:{name:opts.connector||'C6 Bank (Open Finance)'}};
   else if(u.pathname==='/accounts')body={results:[{itemId:spouse,id:card,type:'CREDIT',subtype:'CREDIT_CARD',currencyCode:'BRL',name:'Card',creditData:{creditLimit:500}},{itemId:spouse,id:bank,type:'BANK',subtype:'CHECKING_ACCOUNT',currencyCode:'BRL',name:'Checking'}],totalPages:1};
@@ -60,4 +60,20 @@ test('diagnostics report only an allowlisted stage, status and static reason; no
  assert.deepEqual(reports[1],{stage:'provider_auth',status:null,reason:'unexpected_failure'});
  assert.ok(!JSON.stringify(reports).includes('secret'));
  assert.deepEqual(await error.json(),{error:'family_sync_failed_previous_snapshot_preserved'});
+});
+
+test('Passport MeuPluggy proxy accepted only for exact consent-bound C6 item and labelled as C6',async()=>{
+ const f=fixture({connector:'MeuPluggy',scope:'all'});
+ const result=await createFamilyHandler({env,fetcher:f.fetcher,clock:()=>now})(request());
+ assert.equal(result.status,200);
+ const rows=JSON.parse(f.calls.find(c=>c.url.includes('bank_family_monthly_snapshots')).options.body);
+ assert.equal(rows[1].accounts.length,2);
+ assert.ok(rows[1].accounts.every(a=>a.label.startsWith('Familiar · C6 Bank · ')));
+ assert.ok(rows[1].transactions.every(t=>t.account.startsWith('Familiar · C6 Bank · ')));
+ const mismatch=fixture({connector:'MeuPluggy',mismatchItem:true});
+ assert.equal((await createFamilyHandler({env,fetcher:mismatch.fetcher,clock:()=>now})(request())).status,503);
+ assert.ok(!mismatch.calls.some(c=>c.url.includes('pluggy.ai')));
+ const changed=fixture({connector:'MeuPluggy',changedItem:true});
+ assert.deepEqual(await (await createFamilyHandler({env,fetcher:changed.fetcher,clock:()=>now})(request())).json(),{ok:true,enabled:false});
+ assert.ok(!changed.calls.some(c=>c.url.includes('bank_family_monthly_snapshots')));
 });
