@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
-import {validSubscription,createSubscriptionHandler,createDailyHandler} from '../server/push-notifications.mjs';
+import {validSubscription,createSubscriptionHandler,createDailyHandler,lowLimitCount} from '../server/push-notifications.mjs';
 import summary from '../src/lib/dailySummary.js';
 const {previousDay,dailySummary,isFreshForDay,isDailyCoverageConfirmed,summaryPayload}=summary;
 const now=new Date('2027-01-01T14:30:00Z'), user='owner', secret='s'.repeat(40);
@@ -12,17 +12,17 @@ function sub(endpoint='https://web.push.apple.com/test'){
 }
 const subscription=sub();
 const request=(action,data={},token='owner-token')=>new Request('https://controle.example/api/push-subscription',{method:action?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(action?{body:JSON.stringify({action,subscription,...data})}:{})});
-function fake(){
+function fake({failMonth=null,throwMonth=null}={}){
  const tables={finance_owner_access:[{user_id:user}],finance_push_vapid:[],finance_push_subscriptions:[],bank_monthly_snapshots:[]};
- const sent=[];
+ const sent=[],reads=[];
  const provider={generateVAPIDKeys:()=>({publicKey:'public-test',privateKey:'secret-test'}),sendNotification:async(sub,payload)=>{sent.push(JSON.parse(payload));return {statusCode:201};}};
  const db={auth:{getUser:async token=>({data:{user:{id:token==='owner-token'?user:'other'}},error:null})},from(table){
-  let filters=[],operation='select',values,settings={},head=false,limit=Infinity;
+  let filters=[],equalities={},operation='select',values,settings={},head=false,limit=Infinity;
   const keyFields=['id','endpoint_hash'];
   let selected='';
   const q={
    select(fields,opts={}){selected=fields;head=opts.head||false;return q;},
-   eq(key,v){filters.push(r=>r[key]===v);return q;},
+   eq(key,v){equalities[key]=v;filters.push(r=>r[key]===v);return q;},
    or(condition){const [empty,lt]=condition.split(',');const field=empty.split('.')[0];const less=lt.slice(field.length+4);filters.push(r=>r[field]==null||r[field]<less);return q;},
    limit(n){limit=n;return q;},
    upsert(v,opts={}){operation='upsert';values=v;settings=opts;return q;},
@@ -33,6 +33,11 @@ function fake(){
    then(resolve,reject){return Promise.resolve(run(false)).then(resolve,reject);}
   };
   function run(single){
+   if(operation==='select'){
+    reads.push({table,selected,equalities});
+    if(table==='bank_monthly_snapshots'&&equalities.month===throwMonth)throw Error('temporary_failure');
+    if(table==='bank_monthly_snapshots'&&equalities.month===failMonth)return {data:null,error:new Error('temporary_failure')};
+   }
    let list=tables[table].filter(r=>filters.every(f=>f(r))).slice(0,limit);
    if(operation==='upsert'){const key=keyFields.find(k=>k in values);let existing=tables[table].find(r=>r[key]===values[key]);if(!existing){existing={...values};tables[table].push(existing);}else if(!settings.ignoreDuplicates)Object.assign(existing,values);list=[existing];}
    if(operation==='update')list.forEach(r=>Object.assign(r,values));
@@ -42,7 +47,7 @@ function fake(){
   }
   return q;
  }};
- return {tables,sent,provider,db};
+ return {tables,sent,reads,provider,db};
 }
 
 test('supports approved push hosts and rejects spoofed origins, internal IP and invalid keys',()=>{
@@ -118,4 +123,70 @@ test('web push library produces encrypted payload using valid P-256 test keys wi
  const plain='synthetic-payload';
  const request=provider.generateRequestDetails(endpoint,plain,{vapidDetails:{subject:'https://controle-app-one.vercel.app/',...keys},TTL:60});
  assert.equal(request.method,'POST');assert.ok(request.headers.Authorization);assert.ok(Buffer.isBuffer(request.body));assert.ok(!request.body.includes(plain));
+});
+
+const fresh={synced_at:'2027-01-01T12:00:00Z',provider_synced_at:'2027-01-01T10:00:00Z'};
+const card=(id,availableCreditLimitCents,creditLimitCents=10000,kind='CREDIT')=>({id,label:'Secret bank card name',kind,creditLimitCents,availableCreditLimitCents});
+const cron=()=>new Request('https://controle.example/api/daily-notification',{headers:{Authorization:'Bearer '+secret}});
+test('low-limit threshold is inclusive; known zero and negative available are low; malformed, inconsistent, family and bank rows are excluded',()=>{
+ const accounts=[card('threshold',2000),card('above',2001),card('empty',0),card('over',-50),
+   card('family:low',0),card('bank',0,10000,'BANK'),card('zero-total',0,0),
+   card('missing-available',null),card('missing-total',0,null),card('string-available','0'),
+   card('oversized-available',10001),card('unsafe-total',0,Number.MAX_SAFE_INTEGER+1),
+   card('fraction',1.5),card('tiny-floor',2,9),card('tiny-low',1,9),card('threshold',2000)];
+ assert.equal(lowLimitCount({...fresh,accounts},now),4);
+ assert.equal(lowLimitCount({...fresh,accounts,provider_synced_at:null},now),0);
+ assert.equal(lowLimitCount({...fresh,accounts,synced_at:'2026-12-31T12:00:00Z'},now),0);
+ assert.equal(lowLimitCount({...fresh,accounts,provider_synced_at:'2026-12-31T12:00:00Z'},now),0);
+ assert.equal(lowLimitCount({...fresh,accounts,provider_synced_at:'2027-01-01T15:00:00Z'},now),0);
+ assert.equal(lowLimitCount({...fresh,accounts:null},now),0);
+});
+test('rollover combines current personal low-limit warning with previous-day digest and protects generic lock-screen content',async()=>{
+ const f=fake(),enable=createSubscriptionHandler({env,makeDb:()=>f.db,provider:f.provider,clock:()=>now});
+ await enable(request('enable'));
+ await enable(request('enable',{subscription:sub('https://web.push.apple.com/test-values'),showValues:true}));
+ f.tables.bank_monthly_snapshots.push(
+  {user_id:user,month:'2026-12',...fresh,transactions:[{date:'2026-12-31',kind:'BANK',accountId:'a',id:'x',amountCents:12345}],accounts:[]},
+  {user_id:user,month:'2027-01',...fresh,accounts:[card('personal-low-a',2000),card('personal-low-b',-10),card('family:secret',0),card('above',2001)]}
+ );
+ const handler=createDailyHandler({env,makeDb:()=>f.db,provider:f.provider,clock:()=>now});
+ assert.equal((await (await handler(cron())).json()).sent,2);
+ assert.equal(f.sent.length,2);
+ const [generic,optIn]=f.sent;
+ assert.match(generic.title,/Limite baixo/);
+ assert.match(generic.body,/limite de cartão pessoal baixo/);
+ assert.match(generic.body,/resumo diário/);
+ assert.doesNotMatch(generic.body,/R\$|20%|2 cartões|Secret bank|personal-low|family:/);
+ assert.match(optIn.body,/2 cartões pessoais com até 20% disponível/);
+ assert.match(optIn.body,/123,45/);
+ assert.doesNotMatch(optIn.body,/Secret bank|personal-low|family:|3 cartões/);
+ assert.equal(optIn.tag,'controle-diario-2026-12-31');
+ assert.deepEqual(f.reads.filter(x=>x.table==='bank_monthly_snapshots').map(x=>x.equalities.month),['2026-12','2027-01']);
+ assert.equal((await (await handler(cron())).json()).sent,0);
+ assert.equal(f.sent.length,2);
+});
+test('same-month daily digest reuses the single personal snapshot; family-only low and unconfirmed amounts do not alter payload',async()=>{
+ const clock=()=>new Date('2027-01-02T14:30:00Z');
+ const f=fake(), enable=createSubscriptionHandler({env,makeDb:()=>f.db,provider:f.provider,clock});
+ await enable(request('enable'));
+ const transactions=[{date:'2027-01-01',kind:'BANK',accountId:'a',id:'x',amountCents:12345}];
+ f.tables.bank_monthly_snapshots.push({user_id:user,month:'2027-01',synced_at:'2027-01-02T12:00:00Z',provider_synced_at:'2027-01-02T10:00:00Z',transactions,accounts:[card('family:low',0),card('unknown',null),card('not-low',3000)]});
+ const handler=createDailyHandler({env,makeDb:()=>f.db,provider:f.provider,clock});
+ assert.equal((await (await handler(cron())).json()).sent,1);
+ assert.deepEqual(f.sent[0],summaryPayload('2027-01-01',dailySummary(transactions,'2027-01-01'),false));
+ assert.equal(f.reads.filter(x=>x.table==='bank_monthly_snapshots').length,1);
+});
+test('a missing, stale, erroring or rejected rollover limit lookup does not suppress the fresh daily digest',async()=>{
+ for(const kind of ['missing','stale','error','throw']){
+  const f=fake(kind==='error'?{failMonth:'2027-01'}:kind==='throw'?{throwMonth:'2027-01'}:{});
+  const enable=createSubscriptionHandler({env,makeDb:()=>f.db,provider:f.provider,clock:()=>now});
+  await enable(request('enable'));
+  const transactions=[{date:'2026-12-31',kind:'BANK',accountId:'a',id:'x',amountCents:12345}];
+  f.tables.bank_monthly_snapshots.push({user_id:user,month:'2026-12',...fresh,transactions});
+  if(kind==='stale')f.tables.bank_monthly_snapshots.push({user_id:user,month:'2027-01',...fresh,provider_synced_at:'2026-12-31T12:00:00Z',accounts:[card('low',0)]});
+  const response=await createDailyHandler({env,makeDb:()=>f.db,provider:f.provider,clock:()=>now})(cron());
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).sent,1);
+  assert.deepEqual(f.sent[0],summaryPayload('2026-12-31',dailySummary(transactions,'2026-12-31'),false));
+ }
 });

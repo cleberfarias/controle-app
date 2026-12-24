@@ -3,7 +3,7 @@ import {createClient} from '@supabase/supabase-js';
 import * as webpush from 'web-push';
 import daily from '../src/lib/dailySummary.js';
 import {allowed} from './pluggy-sync.mjs';
-const {previousDay,dailySummary,isDailyCoverageConfirmed,summaryPayload}=daily;
+const {dayInBrazil,previousDay,dailySummary,isDailyCoverageConfirmed,summaryPayload}=daily;
 const TABLE='finance_push_subscriptions';
 const KEY_TABLE='finance_push_vapid';
 const subject='https://controle-app-one.vercel.app/';
@@ -107,6 +107,30 @@ export function createSubscriptionHandler({env=process.env,makeDb=dbFor,provider
   };
 }
 
+// Current-month personal card summaries only. No inference from transaction
+// values or balances, and no family card can trigger a personal notification.
+export function lowLimitCount(snapshot,now=new Date()){
+  if(!isDailyCoverageConfirmed(snapshot,now)||!Array.isArray(snapshot?.accounts))return 0;
+  const eligible=new Set();
+  for(const card of snapshot.accounts){
+    if(card?.kind!=='CREDIT'||typeof card.id!=='string'||!card.id||card.id.startsWith('family:'))continue;
+    const limit=card.creditLimitCents,available=card.availableCreditLimitCents;
+    // An explicitly reported negative availability means the credit limit
+    // was exceeded. Unknown or inconsistent amounts are not classified.
+    if(!Number.isSafeInteger(limit)||limit<=0||!Number.isSafeInteger(available)||available>limit)continue;
+    if(available<=Math.floor(limit/5))eligible.add(card.id);
+  }
+  return eligible.size;
+}
+function combinedPayload(date,summary,showValues,lowCount){
+  const payload=summaryPayload(date,summary,showValues);
+  if(!lowCount)return payload;
+  // Never place account names, balances or card identifiers on the lock screen.
+  const warning=showValues===true
+    ?('Limite baixo: '+(lowCount===1?'1 cartão pessoal':lowCount+' cartões pessoais')+' com até 20% disponível. Confira no app.')
+    :'Atenção: limite de cartão pessoal baixo. Confira no app.';
+  return {...payload,title:'Controle Financeiro · Limite baixo',body:warning+' '+payload.body};
+}
 export function createDailyHandler({env=process.env,makeDb=dbFor,provider=webpush,clock=()=>new Date()}={}){
   return async function GET(request){
     if(!allowed(request,env.CRON_SECRET))return reply(401,{error:'unauthorized'});
@@ -122,9 +146,21 @@ export function createDailyHandler({env=process.env,makeDb=dbFor,provider=webpus
       const now=clock(), date=previousDay(now);
       const pending=devices.filter(d=>!d.last_sent_day||d.last_sent_day<date);
       if(!pending.length)return reply(200,{ok:true,devices:devices.length,sent:0});
-      const {data:snapshot,error:snapshotError}=await db.from('bank_monthly_snapshots').select('synced_at,provider_synced_at,transactions').eq('user_id',userId).eq('month',date.slice(0,7)).maybeSingle();
+      const digestMonth=date.slice(0,7), currentMonth=dayInBrazil(now).slice(0,7);
+      const sameMonth=digestMonth===currentMonth;
+      const {data:snapshot,error:snapshotError}=await db.from('bank_monthly_snapshots').select('synced_at,provider_synced_at,transactions'+(sameMonth?',accounts':'')).eq('user_id',userId).eq('month',digestMonth).maybeSingle();
       if(snapshotError)throw Error('snapshot_unavailable');
       const summary=isDailyCoverageConfirmed(snapshot,now)&&Array.isArray(snapshot?.transactions)?dailySummary(snapshot.transactions,date):null;
+      let limitSnapshot=sameMonth?snapshot:null;
+      if(!sameMonth){
+        // At a month boundary, the previous month keeps transaction history
+        // but has no card summaries. A failure here must not stop the digest.
+        try{
+          const {data,error}=await db.from('bank_monthly_snapshots').select('synced_at,provider_synced_at,accounts').eq('user_id',userId).eq('month',currentMonth).maybeSingle();
+          if(!error)limitSnapshot=data;
+        }catch{/* Skip the limit warning; preserve the existing daily digest. */}
+      }
+      const lowCount=lowLimitCount(limitSnapshot,now);
       const keys=await vapid(db,provider);
       let sent=0,failed=0;
       for(const device of pending){
@@ -133,7 +169,7 @@ export function createDailyHandler({env=process.env,makeDb=dbFor,provider=webpus
         if(claimError){failed++;continue;}if(!claim?.length)continue;
         let status='failed';
         try{
-          await send(provider,keys,device.subscription,summaryPayload(date,summary,device.show_values));
+          await send(provider,keys,device.subscription,combinedPayload(date,summary,device.show_values,lowCount));
           status='accepted';sent++;
         }catch(e){failed++;if([404,410].includes(e?.statusCode)){await db.from(TABLE).delete().eq('endpoint_hash',device.endpoint_hash).eq('user_id',userId);continue;}}
         await db.from(TABLE).update({last_status:status}).eq('endpoint_hash',device.endpoint_hash).eq('user_id',userId);
