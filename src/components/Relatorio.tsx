@@ -52,7 +52,7 @@ export const Relatorio: React.FC<Props> = ({ state, mesAtual, bank }) => {
           <div className="report-progress-summary"><span>{paidCount} de {count} contas marcadas como pagas</span><div className="report-progress" role="progressbar" aria-label={`Contas pagas em ${monthLabel(mes)}`} aria-valuemin={0} aria-valuemax={Math.max(1,count)} aria-valuenow={paidCount}><span style={{width:`${count?paidCount/count*100:0}%`}}/></div></div>
           {open&&<div className="report-details">
             <DetailGroup title="Contas fixas" records={fixed.map(f=>({id:f.id,name:f.nome||'Sem nome',value:f.valor,checked:isPago(f,mes),estimate:f.tipo==='variavel',unknown:!f.valor}))} total={report.totalFixas}/>
-            <DetailGroup title="Parceladas / divididas" records={parcels.map(p=>{const value=resolveParcelAmount(p,mes,bank);return {id:p.id,name:p.nome||'Sem nome',value:value.share,checked:isPago(p,mes),estimate:value.source==='open'||value.source==='estimate'||(value.source==='manual'&&p.tipo==='dividida')};})} total={report.totalParcs}/>
+            <DetailGroup title="Parceladas / divididas" records={parcels.map(p=>{const value=resolveParcelAmount(p,mes,bank);return {id:p.id,name:p.nome||'Sem nome',value:value.share,checked:isPago(p,mes),estimate:value.source==='estimate'||(value.source==='manual'&&p.tipo==='dividida')};})} total={report.totalParcs}/>
             <DetailGroup title="A receber" received records={state.recs.map(r=>({id:r.id,name:r.cliente||'Sem nome',value:r.p1+r.p2,checked:isRecebido(r,mes)}))} total={report.totalRecs}/>
           </div>}
         </article>;
