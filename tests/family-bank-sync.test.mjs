@@ -77,3 +77,11 @@ test('Passport MeuPluggy proxy accepted only for exact consent-bound C6 item and
  assert.deepEqual(await (await createFamilyHandler({env,fetcher:changed.fetcher,clock:()=>now})(request())).json(),{ok:true,enabled:false});
  assert.ok(!changed.calls.some(c=>c.url.includes('bank_family_monthly_snapshots')));
 });
+
+test('family pending card transactions keep family account IDs without escaping consent namespace',()=>{
+ const tx={id:txid,accountId:card,account:'MeuPluggy · Card',status:'PENDING'};
+ const [row]=labelFamilyRows([{accounts:[{id:card,label:'MeuPluggy · Card',pendingCardTransactions:[tx]}],transactions:[]}]);
+ assert.equal(row.accounts[0].pendingCardTransactions[0].accountId,'family:'+card);
+ assert.equal(row.accounts[0].pendingCardTransactions[0].account,'Familiar · C6 Bank · Card');
+ assert.equal(row.transactions.length,0);
+});

@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import { Plus, CreditCard, Pencil, Check, ChevronUp, RefreshCw, Trash2, CalendarDays } from 'lucide-react';
 import { GlassCard } from './GlassCard';
-import { BankBills, balanceMatchesUsedLimit, getCardBalance, resolveParcelAmount } from '../lib/bankBills';
+import { BankBills, BillAccount, balanceMatchesUsedLimit, getCardBalance, resolveParcelAmount } from '../lib/bankBills';
 import { Parcelada } from '../types';
 import { asCents } from '../lib/payables';
 import {isDailyCoverageConfirmed} from '../lib/dailySummary';
@@ -22,6 +22,26 @@ interface Props {
 const pm=(v:string)=>parseFloat(v.replace(',','.'))||0;
 const timestamp=(v:string|null|undefined)=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Não informado';
 const monthLabel=(m:string)=>new Date(m+'-15T12:00:00').toLocaleDateString('pt-BR',{month:'short',year:'numeric'});
+function PendingCardPurchases({card}:{card:BillAccount}){
+ const coverage=card.pendingCoverage;
+ if(!coverage)return <p className="parcel-pending-note">Compras em processamento: aguardando nova sincronização.</p>;
+ const rows=(card.pendingCardTransactions||[]).filter(t=>t.status==='PENDING'&&!t.billPayment);
+ const months=Array.from(new Set(rows.map(t=>t.date.slice(0,7)))).sort();
+ return <details className="parcel-pending-list">
+   <summary>{rows.length?rows.length+' lançamento(s) em processamento':'Nenhum lançamento pendente disponibilizado'}</summary>
+   <p>Datas dos lançamentos, não dos vencimentos das faturas. Inclui possíveis parcelas futuras; não soma novamente ao valor a pagar.</p>
+   {!coverage.complete&&<p>Consulta parcial ou indisponível em parte do período.</p>}
+   {!rows.length&&<p>Ausência de dados não significa fatura zerada.</p>}
+   {months.map(month=>{
+     const group=rows.filter(t=>t.date.startsWith(month+'-'));
+     const purchases=group.filter(t=>t.amountCents<0).reduce((sum,t)=>sum-t.amountCents,0);
+     const credits=group.filter(t=>t.amountCents>0).reduce((sum,t)=>sum+t.amountCents,0);
+     return <div key={month} className="parcel-pending-month"><strong>{monthLabel(month)} · Compras {fmt(purchases/100)}</strong>{credits>0&&<small>Créditos pendentes: {fmt(credits/100)}</small>}
+       {group.map(t=><div key={t.id} className="parcel-pending-row"><span>{t.description}<small>{t.date.split('-').reverse().join('/')}{t.installment?.current&&t.installment?.total?' · Parcela '+t.installment.current+'/'+t.installment.total:''}</small></span><b>{fmt(-t.amountCents/100)}</b></div>)}
+     </div>;
+   })}
+ </details>;
+}
 export const Parceladas:React.FC<Props>=({parcs,mes,addParc,removeParc,updateParc,bank,linkParcCard,toggleParcPago})=>{
  const [editing,setEditing]=useState<number|null>(null);
  const [showFinished,setShowFinished]=useState(false);
@@ -101,6 +121,7 @@ export const Parceladas:React.FC<Props>=({parcs,mes,addParc,removeParc,updatePar
        {ambiguous?<small>{value.source==='bank'?'Fatura fechada disponível acima.':'Fatura deste mês ainda não informada pelo banco; mantida sua estimativa.'} O limite utilizado pode incluir parcelas futuras.</small>:value.source!=='open'&&<small>Saldo de referência; não somado novamente ao mês.</small>}
        {value.source==='open'&&<small>Valor parcial, atualizado na sincronização diária até a fatura fechada.</small>}
      </div>}
+     {activeNow&&card&&(!c.bankLinkStart||mes>=c.bankLinkStart)&&<PendingCardPurchases card={card}/>}
      <div className="parcel-actions">
       <button type="button" className="parcel-secondary" aria-expanded={open} aria-label={open?`Fechar edição de ${name}`:`Editar ${name}`} onClick={()=>setEditing(open?null:c.id)}>{open?<ChevronUp size={15}/>:<Pencil size={15}/>} {open?'Fechar':'Editar'}</button>
       {closed?<span className="parcel-status done"><Check size={15}/> Quitada</span>:future?<span className="parcel-status">Futura</span>:<button type="button" aria-label={paid?`Desmarcar pagamento de ${name}`:`Marcar ${name} como paga`} className={paid?'parcel-secondary paid':'parcel-pay'} onClick={()=>toggleParcPago(c.id,!paid)}>{paid?<Check size={16}/>:null}{paid?'Pago · desfazer':'Marcar pago'}</button>}
