@@ -1,9 +1,10 @@
 import React,{useEffect,useRef,useState} from 'react';
 import { Plus, CreditCard, Pencil, Check, ChevronUp, RefreshCw, Trash2, CalendarDays } from 'lucide-react';
 import { GlassCard } from './GlassCard';
-import { BankBills, resolveParcelAmount } from '../lib/bankBills';
+import { BankBills, getCardBalance, resolveParcelAmount } from '../lib/bankBills';
 import { Parcelada } from '../types';
 import { asCents } from '../lib/payables';
+import {isDailyCoverageConfirmed} from '../lib/dailySummary';
 import { fmt, isPago, isParcAtiva, isParcFutura, parcPagasAte, parcBaseFromPagas } from '../hooks/useFinanceData';
 import './Parceladas.css';
 
@@ -19,6 +20,7 @@ interface Props {
 }
 
 const pm=(v:string)=>parseFloat(v.replace(',','.'))||0;
+const timestamp=(v:string|null|undefined)=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Não informado';
 const monthLabel=(m:string)=>new Date(m+'-15T12:00:00').toLocaleDateString('pt-BR',{month:'short',year:'numeric'});
 export const Parceladas:React.FC<Props>=({parcs,mes,addParc,removeParc,updateParc,bank,linkParcCard,toggleParcPago})=>{
  const [editing,setEditing]=useState<number|null>(null);
@@ -29,7 +31,7 @@ export const Parceladas:React.FC<Props>=({parcs,mes,addParc,removeParc,updatePar
  const active=parcs.filter(c=>isParcAtiva(c,mes));
  const total=active.reduce((s,c)=>s+asCents(resolveParcelAmount(c,mes,bank.latest).share),0)/100;
  const pending=active.filter(c=>!isPago(c,mes)).reduce((s,c)=>s+asCents(resolveParcelAmount(c,mes,bank.latest).share),0)/100;
- const cards=(bank.latest?.accounts||[]).filter(a=>a.kind==='CREDIT');
+ const cards=(bank.latest?.accounts||[]).filter(a=>a.kind==='CREDIT'&&(!a.id.startsWith('family:')||bank.latest?.family_active));
  const finished=parcs.filter(c=>!isParcAtiva(c,mes)&&!isParcFutura(c,mes));
  const visible=parcs.filter(c=>showFinished||!finished.some(f=>f.id===c.id)||editing===c.id);
  useEffect(()=>{
@@ -56,13 +58,13 @@ export const Parceladas:React.FC<Props>=({parcs,mes,addParc,removeParc,updatePar
    <div><small>Falta pagar</small><strong>{fmt(pending)}</strong></div>
   </div>
   <div className="parcel-sync">
-   <div><small>Faturas bancárias</small><span>{bank.error?'Indisponíveis · usando estimativas':bank.latest?`Atualizado em ${new Date(bank.latest.synced_at).toLocaleString('pt-BR')}${Date.now()-Date.parse(bank.latest.synced_at)>36*3600*1000?' · dados antigos':''}`:'Aguardando importação'}</span></div>
-   <button type="button" className="parcel-secondary" disabled={bank.loading} onClick={bank.refresh}><RefreshCw size={15}/>{bank.loading?'Consultando':'Atualizar'}</button>
+   <div><small>Faturas bancárias</small><span>{bank.error?'Erro na consulta · último registro disponível':bank.latest?'Importação: '+timestamp(bank.latest.primary_synced_at===undefined?bank.latest.synced_at:bank.latest.primary_synced_at):'Aguardando importação'}</span>{bank.latest&&<span>Dados do banco: {timestamp(bank.latest.primary_provider_synced_at)}{!isDailyCoverageConfirmed({synced_at:bank.latest.primary_synced_at===undefined?bank.latest.synced_at:bank.latest.primary_synced_at,provider_synced_at:bank.latest.primary_provider_synced_at},new Date())?' · atualização de hoje não confirmada':''}</span>}</div>
+   <button type="button" className="parcel-secondary" disabled={bank.loading} onClick={bank.refresh}><RefreshCw size={15}/>{bank.loading?'Consultando':'Consultar dados'}</button>
   </div>
-  {bank.latest?.family_active&&<div className="parcel-sync"><div><small>C6 familiar · fonte separada</small><span>{bank.latest.family_synced_at?new Date(bank.latest.family_synced_at).toLocaleString('pt-BR')+(Date.now()-Date.parse(bank.latest.family_synced_at)>36*3600*1000?' · dados antigos':''):'Aguardando primeira importação'}</span></div></div>}
+  {bank.latest?.family_active&&<div className="parcel-sync"><div><small>C6 familiar · fonte separada</small><span>Importação: {timestamp(bank.latest.family_synced_at)}</span><span>Dados do banco: {timestamp(bank.latest.family_provider_synced_at)}{!isDailyCoverageConfirmed({synced_at:bank.latest.family_synced_at??null,provider_synced_at:bank.latest.family_provider_synced_at},new Date())?' · atualização de hoje não confirmada':''}</span></div></div>}
   <div className="parcel-links">
    <a href="#compras-cartoes">Ver compras dos cartões ↓</a>
-   <details className="parcel-help"><summary>Como funciona?</summary><p>Vincule uma fatura inteira ao cartão correspondente. A fatura do mês substitui a estimativa sem mudar a divisão. Para uma compra individual, mantenha Manual. Marcar como pago registra apenas o controle, sem movimentar dinheiro.</p></details>
+   <details className="parcel-help"><summary>Como funciona?</summary><p>Vincule uma fatura inteira ao cartão correspondente. O saldo informado pelo banco atualiza o mês do vencimento até chegar a fatura fechada, sem mudar a divisão. Quando o vencimento não é informado ou é de outro mês, a previsão manual permanece. A atualização é diária, não em tempo real. Para uma compra individual, mantenha Manual. Marcar como pago registra apenas o controle, sem movimentar dinheiro.</p></details>
   </div>
   <div className="parcel-list">
    {visible.length===0&&<p className="parcel-empty">Nenhuma conta ativa neste mês. Adicione uma conta ou consulte as quitadas.</p>}
@@ -79,7 +81,8 @@ export const Parceladas:React.FC<Props>=({parcs,mes,addParc,removeParc,updatePar
     const open=editing===c.id;
     const name=c.nome||'Nova conta';
     const card=cards.find(a=>a.id===c.bankCardId);
-    const source=value.source==='bank'?'Fatura do banco':c.bankCardId&&value.source==='estimate'?'Estimativa · aguardando fatura':c.bankCardId?'Manual neste mês':'Manual';
+    const balance=getCardBalance(card);
+    const source=value.source==='bank'?'Fatura do banco':value.source==='open'?'Fatura em aberto · pode mudar':c.bankCardId&&value.source==='estimate'?'Estimativa · aguardando fatura':c.bankCardId?'Manual neste mês':'Manual';
     return <article key={c.id} className={`parcel-list-item ${paid||closed?'parcel-settled':''} ${open?'parcel-open':''}`}>
      <div className="parcel-row-top">
       <div className="parcel-identity"><h3>{name}</h3><span>{divided?`Dividida · ${c.divisor||1} pessoa(s)`:totalCount>0?`${Math.max(0,paidCount)}/${totalCount} pagas · ${left} restante(s)`:'Parcelada · sem nº total'}</span></div>
@@ -88,9 +91,15 @@ export const Parceladas:React.FC<Props>=({parcs,mes,addParc,removeParc,updatePar
      {!divided&&totalCount>0&&<div className="parcel-progress" role="progressbar" aria-label={`Parcelas pagas de ${name}`} aria-valuemin={0} aria-valuemax={totalCount} aria-valuenow={Math.min(totalCount,Math.max(0,paidCount))}><span style={{width:`${Math.min(100,Math.max(0,paidCount/totalCount*100))}%`}}/></div>}
      <div className="parcel-meta">
       <span className={value.source==='bank'?'parcel-chip verified':c.bankCardId?'parcel-chip estimate':'parcel-chip'}>{source}</span>
-      {value.due&&<span className="parcel-due"><CalendarDays size={13}/> {value.due.split('-').reverse().join('/')}</span>}
+      {value.due&&<span className="parcel-due"><CalendarDays size={13}/> Venc. {value.due.split('-').reverse().join('/')}</span>}
       {future&&<span className="parcel-chip">Inicia {monthLabel(c.mesInicio!)}</span>}
      </div>
+     {activeNow&&card&&(!c.bankLinkStart||mes>=c.bankLinkStart)&&<div className="parcel-bank-balance">
+       <div><small>{value.source==='open'?'Fatura em aberto · total do cartão':'Saldo do cartão informado pelo banco'}</small><strong>{balance?fmt(balance.totalCents/100):'Não informado'}</strong></div>
+       <span>{balance?.due?'Venc. informado: '+balance.due.split('-').reverse().join('/'):'Vencimento não informado'}{balance?.closing?' · Fechamento informado: '+balance.closing.split('-').reverse().join('/'):''}</span>
+       {value.source!=='open'&&<small>Saldo de referência; não somado novamente ao mês.</small>}
+       {value.source==='open'&&<small>Valor parcial, atualizado na sincronização diária até a fatura fechada.</small>}
+     </div>}
      <div className="parcel-actions">
       <button type="button" className="parcel-secondary" aria-expanded={open} aria-label={open?`Fechar edição de ${name}`:`Editar ${name}`} onClick={()=>setEditing(open?null:c.id)}>{open?<ChevronUp size={15}/>:<Pencil size={15}/>} {open?'Fechar':'Editar'}</button>
       {closed?<span className="parcel-status done"><Check size={15}/> Quitada</span>:future?<span className="parcel-status">Futura</span>:<button type="button" aria-label={paid?`Desmarcar pagamento de ${name}`:`Marcar ${name} como paga`} className={paid?'parcel-secondary paid':'parcel-pay'} onClick={()=>toggleParcPago(c.id,!paid)}>{paid?<Check size={16}/>:null}{paid?'Pago · desfazer':'Marcar pago'}</button>}

@@ -1,6 +1,6 @@
 import React from 'react';
 import {AppState} from '../types';
-import {BankBills,resolveParcelAmount} from '../lib/bankBills';
+import {BankBills,resolveParcelAmount,resolveCardBill} from '../lib/bankBills';
 import {forecastPlan,manualEnd,observedEnd,shiftMonth} from '../lib/financialForecast';
 import {defaultPlanningMonth} from '../lib/payables';
 import {TabId} from './TabBar';
@@ -45,10 +45,10 @@ export function CardOverview({state,month,bank,onOpenTab}:{state:AppState;month:
     return <article key={a.id} className="overview-bank-card">
       <div className="card-title"><div><small>{linked?'CARTÃO VINCULADO':'CARTÃO NÃO VINCULADO'}</small><h4>{linked?.nome||a.label}</h4>{linked&&<span>{a.label}</span>}</div><CreditCard size={19}/></div>
       <div className="card-months">{months.map(m=>{
-       const bills=(a.bills||[]).filter(b=>b.dueDate?.startsWith(m+'-'));
-       const real=bills.length===1?bills[0].totalCents:null;
+       const bill=resolveCardBill(a,m);
+       const real=bill?.totalCents??null;
        const predicted=linked&&(linked.tipo==='dividida'||!linked.parcelaAtual||(lastManual!=null&&m<=lastManual))&&(!linked.mesInicio||m>=linked.mesInicio)?Math.round(resolveParcelAmount(linked,m,bank.latest).share*100):null;
-       return <div key={m}><span>{monthText(m)}</span><strong>{real!=null?money(real):predicted!=null?money(predicted):'—'}</strong><small className={real!=null?'bank-real':'bank-estimate'}>{real!=null?'Fatura real':predicted!=null?'Minha estimativa':'Não informada'}</small></div>;
+       return <div key={m}><span>{monthText(m)}</span><strong>{real!=null?money(real):predicted!=null?money(predicted):'—'}</strong><small className={real!=null?'bank-real':'bank-estimate'}>{real!=null?(bill?.source==='open'?'Fatura em aberto':'Fatura real'):predicted!=null?'Minha estimativa':'Não informada'}</small></div>;
       })}</div>
       {latestBill&&<div className="last-bill">Última fatura: {money(latestBill.totalCents)} · {latestBill.dueDate.split('-').reverse().join('/')}</div>}
       <div className="card-end"><div><small>Última compra parcelada identificada</small><strong>{lastObserved?monthText(lastObserved):'Não informada pelo banco'}</strong></div>{lastManual&&<div><small>Fim previsto no cadastro</small><strong>{monthText(lastManual)}</strong></div>}</div>

@@ -59,3 +59,8 @@
 #compras-cartoes{scroll-margin-top:12px}
 @media(min-width:900px){.parcel-list{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.parcel-open{grid-column:1/-1}.parcel-fields{grid-template-columns:repeat(4,minmax(0,1fr))}.parcel-fields .parcel-full{grid-column:span 2}}
 @media(max-width:700px){.parcel-heading h2{font-size:18px}.parcel-heading small{font-size:9px}.parcel-heading button{padding:8px 9px}.parcel-manager button{min-height:44px}.parcel-list-item{padding:12px}.parcel-totals>div{padding:10px}.parcel-money strong{font-size:17px}.parcel-identity span{font-size:11px}.parcel-fields{gap:11px 8px}.parcel-heading{align-items:flex-start}.parcel-actions button{flex:1}.parcel-help[open]{width:100%}}
+
+.parcel-bank-balance{display:grid;gap:5px;padding:10px 12px;margin:9px 0;border-radius:10px;background:rgba(100,116,139,.1);min-width:0;overflow-wrap:anywhere;}
+.parcel-bank-balance>div{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px 12px;}
+.parcel-bank-balance strong{font-size:1rem;font-variant-numeric:tabular-nums;}
+.parcel-bank-balance small,.parcel-bank-balance>span{font-size:.74rem;opacity:.85;}
