@@ -19,3 +19,20 @@ test('linked card replaces only its due month and preserves divisor, paid state 
  const zero={...bank,accounts:[{...bank.accounts[0],bills:[{...bank.accounts[0].bills[0],totalCents:0}]}]};
  expect(item('2027-01',zero)).toMatchObject({amountCents:0,bankSource:'bank'});
 });
+
+test('open card balance updates the due month while preserving forecast and manual split, then yields to the closed bill',()=>{
+ const linked={...sample,parcs:[{...sample.parcs[0],valorTotal:600,divisor:2,bankCardId:'card',bankLinkStart:'2027-01'}]};
+ const account={id:'card',label:'Test',kind:'CREDIT' as const,dueDate:'2027-01-10',balanceCents:35001,billsAvailable:true,bills:[] as {dueDate:string;closingDate:string|null;totalCents:number|null;minimumCents:number|null}[]};
+ const bank={month:'2026-12',synced_at:'2026-12-23T18:00:00Z',accounts:[account]};
+ const item=(m:string,data=bank)=>getPayables(linked,m,data).find(i=>i.key==='par-4');
+ expect(item('2027-01')).toMatchObject({amountCents:17501,bankSource:'open',estimated:true,due:'2027-01-10'});
+ expect(item('2027-02')).toMatchObject({amountCents:30000,bankSource:'estimate'});
+ expect(item('2027-01',{...bank,accounts:[{...account,balanceCents:45000}]})).toMatchObject({amountCents:22500,bankSource:'open'});
+ expect(item('2027-01',{...bank,accounts:[{...account,bills:[{dueDate:'2027-01-10',closingDate:'2027-01-03',totalCents:48000,minimumCents:null}]}]})).toMatchObject({amountCents:24000,bankSource:'bank',estimated:false});
+ expect(item('2027-01',{...bank,accounts:[{...account,balanceCents:0}]})).toMatchObject({amountCents:0,bankSource:'open'});
+ for(const date of [null,'2026-12-10','2027-01-99','2027-02-10']){
+  expect(item('2027-01',{...bank,accounts:[{...account,dueDate:date as string}]})).toMatchObject({amountCents:30000,bankSource:'estimate'});
+ }
+ expect(item('2027-01',{...bank,accounts:[{...account,balanceCents:-100}]})).toMatchObject({bankSource:'estimate'});
+ expect(linked.parcs[0].valorTotal).toBe(600);
+});
