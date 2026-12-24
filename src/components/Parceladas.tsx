@@ -22,13 +22,15 @@ interface Props {
 const pm=(v:string)=>parseFloat(v.replace(',','.'))||0;
 const timestamp=(v:string|null|undefined)=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Não informado';
 const monthLabel=(m:string)=>new Date(m+'-15T12:00:00').toLocaleDateString('pt-BR',{month:'short',year:'numeric'});
-function PendingCardPurchases({card}:{card:BillAccount}){
+function PendingCardPurchases({card,month}:{card:BillAccount;month:string}){
  const coverage=card.pendingCoverage;
  if(!coverage)return <p className="parcel-pending-note">Compras em processamento: aguardando nova sincronização.</p>;
  const rows=(card.pendingCardTransactions||[]).filter(t=>t.status==='PENDING'&&!t.billPayment);
  const months=Array.from(new Set(rows.map(t=>t.date.slice(0,7)))).sort();
+ const selected=rows.filter(t=>t.date.startsWith(month+'-')&&t.amountCents<0);
+ const subtotal=selected.reduce((sum,t)=>sum-t.amountCents,0);
  return <details className="parcel-pending-list">
-   <summary>{rows.length?rows.length+' lançamento(s) em processamento':'Nenhum lançamento pendente disponibilizado'}</summary>
+   <summary>{selected.length?monthLabel(month)+' · Compras pendentes: '+fmt(subtotal/100):rows.length?rows.length+' lançamento(s) em processamento':'Nenhum lançamento pendente disponibilizado'}</summary>
    <p>Datas dos lançamentos, não dos vencimentos das faturas. Inclui possíveis parcelas futuras; não soma novamente ao valor a pagar.</p>
    {!coverage.complete&&<p>Consulta parcial ou indisponível em parte do período.</p>}
    {!rows.length&&<p>Ausência de dados não significa fatura zerada.</p>}
@@ -79,8 +81,10 @@ export const Parceladas:React.FC<Props>=({parcs,mes,addParc,removeParc,updatePar
   </div>
   <div className="parcel-sync">
    <div><small>Faturas bancárias</small><span>{bank.error?'Erro na consulta · último registro disponível':bank.latest?'Importação: '+timestamp(bank.latest.primary_synced_at===undefined?bank.latest.synced_at:bank.latest.primary_synced_at):'Aguardando importação'}</span>{bank.latest&&<span>Dados do banco: {timestamp(bank.latest.primary_provider_synced_at)}{!isDailyCoverageConfirmed({synced_at:bank.latest.primary_synced_at===undefined?bank.latest.synced_at:bank.latest.primary_synced_at,provider_synced_at:bank.latest.primary_provider_synced_at},new Date())?' · atualização de hoje não confirmada':''}</span>}</div>
-   <button type="button" className="parcel-secondary" disabled={bank.loading} onClick={bank.refresh}><RefreshCw size={15}/>{bank.loading?'Consultando':'Consultar dados'}</button>
+   <button type="button" className="parcel-secondary" disabled={bank.loading||bank.syncing} onClick={()=>bank.syncNow?void bank.syncNow():bank.refresh()}><RefreshCw size={15}/>{bank.syncing?'Sincronizando…':bank.loading?'Consultando':bank.syncNow?'Sincronizar agora':'Consultar dados'}</button>
   </div>
+  {bank.syncFeedback&&<p role="status" className="parcel-pending-note">{bank.syncFeedback}</p>}
+  {bank.syncNow&&<p className="parcel-pending-note">Busca novos dados disponíveis na integração. O banco pode atualizar em outro horário.</p>}
   {bank.latest?.family_active&&<div className="parcel-sync"><div><small>C6 familiar · fonte separada</small><span>Importação: {timestamp(bank.latest.family_synced_at)}</span><span>Dados do banco: {timestamp(bank.latest.family_provider_synced_at)}{!isDailyCoverageConfirmed({synced_at:bank.latest.family_synced_at??null,provider_synced_at:bank.latest.family_provider_synced_at},new Date())?' · atualização de hoje não confirmada':''}</span></div></div>}
   <div className="parcel-links">
    <a href="#compras-cartoes">Ver compras dos cartões ↓</a>
@@ -121,7 +125,7 @@ export const Parceladas:React.FC<Props>=({parcs,mes,addParc,removeParc,updatePar
        {ambiguous?<small>{value.source==='bank'?'Fatura fechada disponível acima.':'Fatura deste mês ainda não informada pelo banco; mantida sua estimativa.'} O limite utilizado pode incluir parcelas futuras.</small>:value.source!=='open'&&<small>Saldo de referência; não somado novamente ao mês.</small>}
        {value.source==='open'&&<small>Valor parcial, atualizado na sincronização diária até a fatura fechada.</small>}
      </div>}
-     {activeNow&&card&&(!c.bankLinkStart||mes>=c.bankLinkStart)&&<PendingCardPurchases card={card}/>}
+     {activeNow&&card&&(!c.bankLinkStart||mes>=c.bankLinkStart)&&<PendingCardPurchases card={card} month={mes}/>}
      <div className="parcel-actions">
       <button type="button" className="parcel-secondary" aria-expanded={open} aria-label={open?`Fechar edição de ${name}`:`Editar ${name}`} onClick={()=>setEditing(open?null:c.id)}>{open?<ChevronUp size={15}/>:<Pencil size={15}/>} {open?'Fechar':'Editar'}</button>
       {closed?<span className="parcel-status done"><Check size={15}/> Quitada</span>:future?<span className="parcel-status">Futura</span>:<button type="button" aria-label={paid?`Desmarcar pagamento de ${name}`:`Marcar ${name} como paga`} className={paid?'parcel-secondary paid':'parcel-pay'} onClick={()=>toggleParcPago(c.id,!paid)}>{paid?<Check size={16}/>:null}{paid?'Pago · desfazer':'Marcar pago'}</button>}
