@@ -12,7 +12,13 @@ export function getCardBalance(account?:BillAccount) {
   if(account?.kind!=='CREDIT'||!validAmount(account.balanceCents))return null;
   return {totalCents:account.balanceCents,due:validDate(account.dueDate)?account.dueDate:null,closing:validDate(account.closingDate)?account.closingDate:null};
 }
-// Pluggy CREDIT balance is the current unpaid/open balance, not used credit limit.
+// Some Passport/Open Finance institutions report used credit as account.balance.
+export function balanceMatchesUsedLimit(account?:BillAccount):boolean {
+  if(account?.kind!=='CREDIT'||!validAmount(account.balanceCents)||!validAmount(account.creditLimitCents)||account.creditLimitCents<=0||
+    typeof account.availableCreditLimitCents!=='number'||!Number.isSafeInteger(account.availableCreditLimitCents)||account.availableCreditLimitCents>account.creditLimitCents)return false;
+  return account.balanceCents===account.creditLimitCents-account.availableCreditLimitCents;
+}
+// An amount indistinguishable from used credit is not a reliable open bill.
 // Match the reported due month only; never assign an unknown/old due date to next month.
 // A returned bill is authoritative and supersedes the changing balance.
 export function resolveCardBill(account:BillAccount|undefined,month:string){
@@ -23,7 +29,7 @@ export function resolveCardBill(account:BillAccount|undefined,month:string){
     return bill&&validAmount(bill.totalCents)?{totalCents:bill.totalCents,due:bill.dueDate,source:'bank' as const}:null;
   }
   const balance=getCardBalance(account);
-  if(balance?.due?.startsWith(month+'-'))return {totalCents:balance.totalCents,due:balance.due,source:'open' as const};
+  if(!balanceMatchesUsedLimit(account)&&balance?.due?.startsWith(month+'-'))return {totalCents:balance.totalCents,due:balance.due,source:'open' as const};
   return null;
 }
 export function resolveParcelAmount(parcel:Parcelada,month:string,latest?:BillSnapshot|null) {

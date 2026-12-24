@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import { Plus, CreditCard, Pencil, Check, ChevronUp, RefreshCw, Trash2, CalendarDays } from 'lucide-react';
 import { GlassCard } from './GlassCard';
-import { BankBills, getCardBalance, resolveParcelAmount } from '../lib/bankBills';
+import { BankBills, balanceMatchesUsedLimit, getCardBalance, resolveParcelAmount } from '../lib/bankBills';
 import { Parcelada } from '../types';
 import { asCents } from '../lib/payables';
 import {isDailyCoverageConfirmed} from '../lib/dailySummary';
@@ -64,7 +64,7 @@ export const Parceladas:React.FC<Props>=({parcs,mes,addParc,removeParc,updatePar
   {bank.latest?.family_active&&<div className="parcel-sync"><div><small>C6 familiar · fonte separada</small><span>Importação: {timestamp(bank.latest.family_synced_at)}</span><span>Dados do banco: {timestamp(bank.latest.family_provider_synced_at)}{!isDailyCoverageConfirmed({synced_at:bank.latest.family_synced_at??null,provider_synced_at:bank.latest.family_provider_synced_at},new Date())?' · atualização de hoje não confirmada':''}</span></div></div>}
   <div className="parcel-links">
    <a href="#compras-cartoes">Ver compras dos cartões ↓</a>
-   <details className="parcel-help"><summary>Como funciona?</summary><p>Vincule uma fatura inteira ao cartão correspondente. O saldo informado pelo banco atualiza o mês do vencimento até chegar a fatura fechada, sem mudar a divisão. Quando o vencimento não é informado ou é de outro mês, a previsão manual permanece. A atualização é diária, não em tempo real. Para uma compra individual, mantenha Manual. Marcar como pago registra apenas o controle, sem movimentar dinheiro.</p></details>
+   <details className="parcel-help"><summary>Como funciona?</summary><p>Vincule uma fatura inteira ao cartão correspondente. Quando o banco disponibiliza um saldo de fatura distinguível do limite usado, ele atualiza o mês do vencimento até chegar a fatura fechada, sem mudar a divisão. Limite utilizado não é fatura. Quando o vencimento não é informado ou é de outro mês, a previsão manual permanece. A atualização é diária, não em tempo real. Para uma compra individual, mantenha Manual. Marcar como pago registra apenas o controle, sem movimentar dinheiro.</p></details>
   </div>
   <div className="parcel-list">
    {visible.length===0&&<p className="parcel-empty">Nenhuma conta ativa neste mês. Adicione uma conta ou consulte as quitadas.</p>}
@@ -82,6 +82,7 @@ export const Parceladas:React.FC<Props>=({parcs,mes,addParc,removeParc,updatePar
     const name=c.nome||'Nova conta';
     const card=cards.find(a=>a.id===c.bankCardId);
     const balance=getCardBalance(card);
+    const ambiguous=balanceMatchesUsedLimit(card);
     const source=value.source==='bank'?'Fatura do banco':value.source==='open'?'Fatura em aberto · pode mudar':c.bankCardId&&value.source==='estimate'?'Estimativa · aguardando fatura':c.bankCardId?'Manual neste mês':'Manual';
     return <article key={c.id} className={`parcel-list-item ${paid||closed?'parcel-settled':''} ${open?'parcel-open':''}`}>
      <div className="parcel-row-top">
@@ -95,9 +96,9 @@ export const Parceladas:React.FC<Props>=({parcs,mes,addParc,removeParc,updatePar
       {future&&<span className="parcel-chip">Inicia {monthLabel(c.mesInicio!)}</span>}
      </div>
      {activeNow&&card&&(!c.bankLinkStart||mes>=c.bankLinkStart)&&<div className="parcel-bank-balance">
-       <div><small>{value.source==='open'?'Fatura em aberto · total do cartão':'Saldo do cartão informado pelo banco'}</small><strong>{balance?fmt(balance.totalCents/100):'Não informado'}</strong></div>
-       <span>{balance?.due?'Venc. informado: '+balance.due.split('-').reverse().join('/'):'Vencimento não informado'}{balance?.closing?' · Fechamento informado: '+balance.closing.split('-').reverse().join('/'):''}</span>
-       {value.source!=='open'&&<small>Saldo de referência; não somado novamente ao mês.</small>}
+       <div><small>{value.source==='open'?'Fatura em aberto · total do cartão':ambiguous?'Limite utilizado (não é a fatura)':'Saldo informado pelo banco (não confirmado como fatura)'}</small><strong>{balance?fmt(balance.totalCents/100):'Não informado'}</strong></div>
+       {!ambiguous&&<span>{balance?.due?'Venc. informado: '+balance.due.split('-').reverse().join('/'):'Vencimento não informado'}{balance?.closing?' · Fechamento informado: '+balance.closing.split('-').reverse().join('/'):''}</span>}
+       {ambiguous?<small>{value.source==='bank'?'Fatura fechada disponível acima.':'Fatura deste mês ainda não informada pelo banco; mantida sua estimativa.'} O limite utilizado pode incluir parcelas futuras.</small>:value.source!=='open'&&<small>Saldo de referência; não somado novamente ao mês.</small>}
        {value.source==='open'&&<small>Valor parcial, atualizado na sincronização diária até a fatura fechada.</small>}
      </div>}
      <div className="parcel-actions">

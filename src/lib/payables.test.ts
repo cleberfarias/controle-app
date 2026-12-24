@@ -36,3 +36,12 @@ test('open card balance updates the due month while preserving forecast and manu
  expect(item('2027-01',{...bank,accounts:[{...account,balanceCents:-100}]})).toMatchObject({bankSource:'estimate'});
  expect(linked.parcs[0].valorTotal).toBe(600);
 });
+
+test('a balance matching used credit must never become the amount due; a closed bill still wins',()=>{
+ const linked={...sample,parcs:[{...sample.parcs[0],valorTotal:2000,divisor:1,bankCardId:'card',bankLinkStart:'2027-01'}]};
+ const account={id:'card',label:'Test',kind:'CREDIT' as const,dueDate:'2027-01-10',balanceCents:123456,creditLimitCents:300000,availableCreditLimitCents:176544,billsAvailable:true,bills:[]};
+ const bank={month:'2026-12',synced_at:'2026-12-24T12:00:00Z',accounts:[account]};
+ expect(getPayables(linked,'2027-01',bank).find(i=>i.key==='par-4')).toMatchObject({amountCents:200000,bankSource:'estimate'});
+ const final={...bank,accounts:[{...account,bills:[{dueDate:'2027-01-10',closingDate:null,totalCents:109876,minimumCents:null}]}]};
+ expect(getPayables(linked,'2027-01',final).find(i=>i.key==='par-4')).toMatchObject({amountCents:109876,bankSource:'bank'});
+});
