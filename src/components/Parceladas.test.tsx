@@ -42,3 +42,11 @@ test('displays full open balance and divided share before closing, without assig
  expect(screen.getByText('Estimativa · aguardando fatura')).toBeInTheDocument();
  expect(screen.getByText('Saldo de referência; não somado novamente ao mês.')).toBeInTheDocument();
 });
+
+test('labels used credit separately and retains estimate when open bill is ambiguous',()=>{
+ const uncertain:BankBills={...bank,latest:{...bank.latest!,accounts:[{...bank.latest!.accounts[0],balanceCents:123456,creditLimitCents:300000,availableCreditLimitCents:176544,bills:[]}]}};
+ render(<Parceladas parcs={[first]} mes="2027-01" addParc={jest.fn()} removeParc={jest.fn()} updateParc={jest.fn()} toggleParcPago={jest.fn()} bank={uncertain} linkParcCard={jest.fn()}/>);
+ expect(screen.getByText('Limite utilizado (não é a fatura)')).toBeInTheDocument();
+ expect(screen.getByText('Estimativa · aguardando fatura')).toBeInTheDocument();
+ expect(screen.queryByText('Fatura em aberto · pode mudar')).not.toBeInTheDocument();
+});
