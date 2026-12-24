@@ -65,7 +65,7 @@ export function DailyDigest({bank}:{bank:BankBills}){
   finally{setBusy(false);}
  }
  return <section className="payables-card daily-digest" id="resumo-diario" aria-label="Resumo diário">
-  <div className="daily-heading"><div><small><CalendarDays size={14}/> DIA A DIA</small><h3>Resumo diário · {day.split('-').reverse().join('/')}</h3><p>Movimentações dos seus bancos no dia anterior. O C6 familiar fica fora dos avisos.</p></div><button type="button" className="daily-toggle" aria-label="Notificações diárias" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><Bell size={16}/><span>Avisos</span>{open?<ChevronUp size={15}/>:<ChevronDown size={15}/>}</button></div>
+  <div className="daily-heading"><div><small><CalendarDays size={14}/> DIA A DIA</small><h3>Resumo diário · {day.split('-').reverse().join('/')}</h3><p>Movimentações dos bancos pessoais no dia anterior. O aviso também pode incluir limite baixo dos seus cartões (20% ou menos disponível). O C6 familiar fica fora dos avisos.</p></div><button type="button" className="daily-toggle" aria-label="Notificações diárias" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><Bell size={16}/><span>Avisos</span>{open?<ChevronUp size={15}/>:<ChevronDown size={15}/>}</button></div>
   {bank.loading&&!summary?<p role="status" className="daily-note">Buscando dados dos bancos…</p>:bank.error?<p className="daily-warning">Não foi possível consultar os bancos no momento.</p>:!summary?<p className="daily-warning">Ainda não há uma importação deste dia. Nenhum valor será presumido.</p>:<>
    {!readyData&&<p className="daily-warning">A atualização de todos os bancos ainda não está confirmada hoje. Os valores importados podem estar incompletos.</p>}
    {!summary.count?<p className="daily-note">{readyData?'Nenhuma movimentação retornada nesta importação.':'Nenhum registro retornado até o momento; a atualização ainda não foi confirmada.'}</p>:<div className="daily-values">
@@ -78,10 +78,10 @@ export function DailyDigest({bank}:{bank:BankBills}){
   </>}
   {open&&<div className="daily-settings">
    <h4>Notificação diária neste aparelho</h4>
-   <p>Entre 11h e 12h, após a sincronização dos bancos, no horário de Brasília. Se os dados não estiverem atualizados, o aviso indicará isso.</p>
+   <p>Um aviso diário entre 11h e 12h, após a sincronização, no horário de Brasília. Se algum cartão pessoal estiver com 20% ou menos do limite disponível e a atualização estiver confirmada, o aviso inclui essa informação. Dados familiares não entram no aviso. Se os dados não estiverem atualizados, o aviso indicará isso.</p>
    {!supported?<p className="daily-warning">No iPhone, abra o site no Safari, toque em Compartilhar → Adicionar à Tela de Início, depois abra o ícone Controle Financeiro e volte aqui para ativar.</p>:<>
     <div className="daily-enable-status">{status.enabled?'Ativada neste aparelho':'Ainda não ativada'}</div>
-    <label className="daily-checkbox"><input type="checkbox" checked={details} disabled={busy} onChange={e=>setDetails(e.target.checked)}/> Mostrar valores nas notificações (podem aparecer na tela bloqueada)</label>
+    <label className="daily-checkbox"><input type="checkbox" checked={details} disabled={busy} onChange={e=>setDetails(e.target.checked)}/> Mostrar valores nas notificações (podem aparecer na tela bloqueada). Desmarcado: aviso genérico, sem valores.</label>
     <div className="daily-actions">
      {status.enabled?<><button type="button" disabled={busy||details===status.showValues} onClick={()=>void act('enable')}>Salvar preferência</button><button type="button" disabled={busy} onClick={()=>void act('test')}>Enviar teste</button><button type="button" disabled={busy} onClick={()=>void act('disable')}>Desativar</button></>:<button type="button" disabled={!reg||!key||busy} onClick={()=>void enable()}>Ativar neste aparelho</button>}
     </div>

@@ -20,18 +20,21 @@ export function FinanceForecast({state,month,bank}:{state:AppState;month:string;
 }
 export function CardOverview({state,month,bank,onOpenTab}:{state:AppState;month:string;bank:BankBills;onOpenTab:(t:TabId,m?:string)=>void}){
  const {latest,loading,error,refresh}=bank;
- const cards=(latest?.accounts||[]).filter(a=>a.kind==='CREDIT');
- const accounts=(latest?.accounts||[]).filter(a=>a.kind==='BANK');
+ const cards=(latest?.accounts||[]).filter(a=>a.kind==='CREDIT'&&(!a.id.startsWith('family:')||latest?.family_active));
+ const accounts=(latest?.accounts||[]).filter(a=>a.kind==='BANK'&&!a.id.startsWith('family:'));
+ const familyAccounts=latest?.family_active?(latest.accounts||[]).filter(a=>a.kind==='BANK'&&a.id.startsWith('family:')):[];
  const transactions=(bank.history||[]).flatMap(s=>s.transactions||[]);
  const balances=accounts.filter(a=>typeof a.balanceCents==='number');
+ const familyBalances=familyAccounts.filter(a=>typeof a.balanceCents==='number');
  const months=[month,shiftMonth(month,1),shiftMonth(month,2)];
  const planningStart=defaultPlanningMonth();
  const start=month<planningStart?month:planningStart;
  return <section id="cartoes" className="payables-card cards-overview">
-   <div className="payables-heading"><div><small><CreditCard size={14}/> OPEN FINANCE</small><h3>Seus bancos e cartões</h3><p>Faturas por vencimento, limites e previsão de término por compra. Valores separados do total a pagar.</p></div><button type="button" disabled={loading} onClick={refresh}>Atualizar dados</button></div>
+   <div className="payables-heading"><div><small><CreditCard size={14}/> OPEN FINANCE</small><h3>Seus bancos e cartões</h3><p>Faturas por vencimento e previsão de término por compra. Limites no painel acima. Valores separados do total a pagar.</p></div><button type="button" disabled={loading} onClick={refresh}>Atualizar dados</button></div>
    {loading&&!latest?<p role="status">Consultando bancos…</p>:error?<p role="alert">Não foi possível consultar os bancos. O planejamento usa valores manuais.</p>:<>
    {latest&&<div className="bank-sync-line">Importado em {new Date(latest.synced_at).toLocaleString('pt-BR')}{Date.now()-Date.parse(latest.synced_at)>36*3600*1000?' · Dados desatualizados':''}</div>}
-   {!!accounts.length&&<div className="bank-balance-line"><Wallet size={22}/><div><small>Saldo informado ({balances.length}/{accounts.length} contas)</small><strong>{balances.length?money(balances.reduce((sum,a)=>sum+(a.balanceCents||0),0)):'Não informado'}</strong></div><button onClick={()=>onOpenTab('mov')}>Extratos <ArrowUpRight size={14}/></button></div>}
+   {!!accounts.length&&<div className="bank-balance-line"><Wallet size={22}/><div><small>Saldo pessoal informado ({balances.length}/{accounts.length} contas)</small><strong>{balances.length?money(balances.reduce((sum,a)=>sum+(a.balanceCents||0),0)):'Não informado'}</strong></div><button onClick={()=>onOpenTab('mov')}>Extratos <ArrowUpRight size={14}/></button></div>}
+   {!!familyAccounts.length&&<div className="bank-balance-line"><Wallet size={22}/><div><small>Saldo familiar informado ({familyBalances.length}/{familyAccounts.length} contas)</small><strong>{familyBalances.length?money(familyBalances.reduce((sum,a)=>sum+(a.balanceCents||0),0)):'Não informado'}</strong></div><button onClick={()=>onOpenTab('mov')}>Extratos <ArrowUpRight size={14}/></button></div>}
    {!cards.length&&<p className="payables-note">Nenhum cartão conectado retornou dados.</p>}
    <div className="overview-card-grid">{cards.map(a=>{
     const linked=state.parcs.find(p=>p.bankCardId===a.id);
@@ -41,7 +44,6 @@ export function CardOverview({state,month,bank,onOpenTab}:{state:AppState;month:
     const mismatch=!!lastObserved&&!!lastManual&&lastObserved>lastManual;
     return <article key={a.id} className="overview-bank-card">
       <div className="card-title"><div><small>{linked?'CARTÃO VINCULADO':'CARTÃO NÃO VINCULADO'}</small><h4>{linked?.nome||a.label}</h4>{linked&&<span>{a.label}</span>}</div><CreditCard size={19}/></div>
-      <div className="card-limit"><div><small>Limite disponível</small><strong>{money(a.availableCreditLimitCents)}</strong></div><div><small>Limite total</small><strong>{money(a.creditLimitCents)}</strong></div></div>
       <div className="card-months">{months.map(m=>{
        const bills=(a.bills||[]).filter(b=>b.dueDate?.startsWith(m+'-'));
        const real=bills.length===1?bills[0].totalCents:null;
