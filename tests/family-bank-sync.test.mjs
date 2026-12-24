@@ -47,3 +47,17 @@ test('full scope supports both account types only when explicitly authorized',as
  const f=fixture({scope:'all'});assert.equal((await createFamilyHandler({env,fetcher:f.fetcher,clock:()=>now})(request())).status,200);
  const rows=JSON.parse(f.calls.find(c=>c.url.includes('bank_family_monthly_snapshots')).options.body);assert.equal(rows[1].accounts.length,2);
 });
+test('diagnostics report only an allowlisted stage, status and static reason; no secret or upstream detail',async()=>{
+ const reports=[];const f=fixture({connector:'Outro banco'});
+ const result=await createFamilyHandler({env,fetcher:f.fetcher,clock:()=>now,report:v=>reports.push(v)})(request());
+ assert.equal(result.status,502);assert.deepEqual(reports,[{stage:'provider_item',status:200,reason:'unexpected_connector'}]);
+ const other=fixture();
+ const error=await createFamilyHandler({env,clock:()=>now,report:v=>reports.push(v),fetcher:async(u,o)=>{
+  if(new URL(u).pathname==='/auth')throw Error('fixture secret and private response body');
+  return other.fetcher(u,o);
+ }})(request());
+ assert.equal(error.status,502);
+ assert.deepEqual(reports[1],{stage:'provider_auth',status:null,reason:'unexpected_failure'});
+ assert.ok(!JSON.stringify(reports).includes('secret'));
+ assert.deepEqual(await error.json(),{error:'family_sync_failed_previous_snapshot_preserved'});
+});

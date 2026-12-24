@@ -8,16 +8,36 @@ export function labelFamilyRows(rows){
     transactions:row.transactions.map(t=>({...t,accountId:'family:'+t.accountId,account:'Familiar · '+t.account}))
   }));
 }
-export function createFamilyHandler({env=process.env,fetcher=fetch,clock=()=>new Date()}={}){
+// Never log URLs, IDs, response payloads, credentials or errors from upstream.
+const safeReasons=new Set(['consent_check_failed','snapshot_write_failed','not_configured','bad_api_key','item_unavailable','unexpected_connector','accounts_page_incomplete','account_mismatch','no_or_too_many_accounts','invalid_transaction','invalid_transaction_date','unsupported_currency_or_direction','invalid_amount','invalid_page','invalid_cursor','transaction_page_limit','too_many_transactions','remote_request_failed']);
+function stageFor(url){
+  const path=new URL(url).pathname;
+  if(path==='/auth')return 'provider_auth';
+  if(path.startsWith('/items/'))return 'provider_item';
+  if(path==='/accounts')return 'provider_accounts';
+  if(path==='/bills')return 'provider_bills';
+  if(path==='/v2/transactions')return 'provider_transactions';
+  if(path==='/rest/v1/finance_family_bank_access')return 'consent';
+  if(path==='/rest/v1/bank_family_monthly_snapshots')return 'snapshot_write';
+  return 'other';
+}
+export function createFamilyHandler({env=process.env,fetcher=fetch,clock=()=>new Date(),report=(diagnostic)=>console.warn('family_sync_diagnostic',diagnostic)}={}){
  return async function GET(request){
    if(!allowed(request,env.CRON_SECRET))return reply(401,{error:'unauthorized'});
    if(env.FAMILY_BANK_SYNC_ENABLED!=='true')return reply(200,{ok:true,enabled:false});
    const base=env.REACT_APP_SUPABASE_URL,key=env.BANK_SUPABASE_SERVICE_ROLE_KEY,user=env.BANK_OWNER_USER_ID;
    if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(base||'')||!key||!uuid.test(user||''))return reply(503,{error:'database_not_configured'});
+   let stage='start',status=null;
+   const trackedFetch=async(url,options)=>{
+     stage=stageFor(url);status=null;
+     const res=await fetcher(url,options);
+     status=Number.isInteger(res.status)?res.status:null;
+     return res;
+   };
    try{
      const headers={apikey:key,Authorization:'Bearer '+key};
      const consentUrl=base+'/rest/v1/finance_family_bank_access?user_id=eq.'+encodeURIComponent(user)+'&active=eq.true&select=scope,consent_at';
-     const response=await fetcher(consentUrl,{headers,redirect:'error',signal:AbortSignal.timeout(10000)});
+     const response=await trackedFetch(consentUrl,{headers,redirect:'error',signal:AbortSignal.timeout(10000)});
      if(!response.ok)throw Error('consent_check_failed');
      const consents=await response.json();
      // No consent row means no provider call and no data access.
@@ -26,15 +46,19 @@ export function createFamilyHandler({env=process.env,fetcher=fetch,clock=()=>new
      const primary=(env.PLUGGY_ITEM_IDS||'').split(',').map(s=>s.trim());
      if(!uuid.test(id)||primary.includes(id)||!env.FAMILY_PLUGGY_CLIENT_ID||!env.FAMILY_PLUGGY_CLIENT_SECRET||env.FAMILY_PLUGGY_CLIENT_ID===env.PLUGGY_CLIENT_ID)return reply(503,{error:'family_configuration_invalid'});
      const scoped={PLUGGY_CLIENT_ID:env.FAMILY_PLUGGY_CLIENT_ID,PLUGGY_CLIENT_SECRET:env.FAMILY_PLUGGY_CLIENT_SECRET,PLUGGY_ITEM_IDS:id,BANK_OWNER_USER_ID:user};
-     const rows=labelFamilyRows(await collectSnapshots({fetcher,env:scoped,now:clock(),accountScope:consents[0].scope,connectorFilter:name=>/\bC6\b/i.test(name)}));
+     const rows=labelFamilyRows(await collectSnapshots({fetcher:trackedFetch,env:scoped,now:clock(),accountScope:consents[0].scope,connectorFilter:name=>/\bC6\b/i.test(name)}));
      // Recheck consent before write, so withdrawal during collection cannot repopulate accessible data.
-     const recheck=await fetcher(consentUrl,{headers,redirect:'error',signal:AbortSignal.timeout(10000)});
+     const recheck=await trackedFetch(consentUrl,{headers,redirect:'error',signal:AbortSignal.timeout(10000)});
      if(!recheck.ok)throw Error('consent_check_failed');
      const after=await recheck.json();
      if(!Array.isArray(after)||after.length!==1||after[0].consent_at!==consents[0].consent_at||after[0].scope!==consents[0].scope)return reply(200,{ok:true,enabled:false});
-     const saved=await fetcher(base+'/rest/v1/bank_family_monthly_snapshots?on_conflict=user_id,month',{method:'POST',headers:{...headers,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows.map(row=>({...row,consent_at:consents[0].consent_at}))),redirect:'error',signal:AbortSignal.timeout(10000)});
+     const saved=await trackedFetch(base+'/rest/v1/bank_family_monthly_snapshots?on_conflict=user_id,month',{method:'POST',headers:{...headers,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows.map(row=>({...row,consent_at:consents[0].consent_at}))),redirect:'error',signal:AbortSignal.timeout(10000)});
      if(!saved.ok)throw Error('snapshot_write_failed');
      return reply(200,{ok:true,enabled:true,months:rows.length});
-   }catch{return reply(502,{error:'family_sync_failed_previous_snapshot_preserved'});}
+   }catch(err){
+     const reason=safeReasons.has(err?.message)?err.message:'unexpected_failure';
+     report({stage,status,reason});
+     return reply(502,{error:'family_sync_failed_previous_snapshot_preserved'});
+   }
  };
 }
