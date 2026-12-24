@@ -64,3 +64,9 @@
 .parcel-bank-balance>div{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px 12px;}
 .parcel-bank-balance strong{font-size:1rem;font-variant-numeric:tabular-nums;}
 .parcel-bank-balance small,.parcel-bank-balance>span{font-size:.74rem;opacity:.85;}
+.parcel-pending-list,.parcel-pending-note{font-size:.75rem;margin:8px 0;padding:8px 10px;border:1px solid #475974;border-radius:8px;color:#cfdded;}
+.parcel-pending-list summary{cursor:pointer;font-weight:600;color:#a9dfeb;overflow-wrap:anywhere;}
+.parcel-pending-list p{line-height:1.4;margin:6px 0;}
+.parcel-pending-month{display:grid;gap:5px;padding:8px 0;border-top:1px solid #465773;}
+.parcel-pending-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;overflow-wrap:anywhere;}
+.parcel-pending-row small{display:block;opacity:.8;font-size:.7rem;}

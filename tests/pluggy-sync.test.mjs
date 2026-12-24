@@ -57,3 +57,27 @@ test('least recently updated bank determines coverage; unknown item makes aggreg
   assert.equal(rows[1].provider_synced_at,missing?null:'2026-12-22T17:00:00.000Z');
  }
 });
+
+test('pending card purchases from current and next month are isolated from posted cash-flow',async()=>{
+ const card={...account,type:'CREDIT',subtype:'CREDIT_CARD'};
+ const pending={...transaction,status:'PENDING',amount:20,creditCardMetadata:{installmentNumber:2,totalInstallments:4,cardNumber:'not-retained'}};
+ const future={...pending,id:'00000000-0000-0000-0000-000000000088',date:'2027-01-12T00:00:00Z'};
+ const fetcher=async(url)=>{
+  const u=new URL(url);let body;
+  if(u.pathname==='/auth')body={apiKey:'test'};
+  else if(u.pathname.startsWith('/items/'))body={id:item,status:'UPDATED',executionStatus:'SUCCESS',connector:{name:'test'}};
+  else if(u.pathname==='/accounts')body={results:[card],totalPages:1};
+  else if(u.pathname==='/bills')body={results:[],totalPages:1};
+  else if(u.pathname==='/v2/transactions'){const month=u.searchParams.get('dateFrom').slice(0,7);body={results:month==='2026-12'?[pending]:month==='2027-01'?[future]:[],next:null};}
+  else throw Error('unexpected');
+  return new Response(JSON.stringify(body));
+ };
+ const rows=await collectSnapshots({env,fetcher,now});
+ assert.equal(rows[1].transactions.length,0);
+ const data=rows[1].accounts[0];
+ assert.equal(data.pendingCardTransactions.length,2);
+ assert.equal(data.pendingCardTransactions[0].date,'2027-01-12');
+ assert.equal(data.pendingCardTransactions[0].status,'PENDING');
+ assert.deepEqual(data.pendingCoverage,{from:'2026-11',to:'2027-01',complete:true});
+ assert.ok(!JSON.stringify(data).includes('not-retained'));
+});

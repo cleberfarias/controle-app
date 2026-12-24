@@ -50,3 +50,12 @@ test('labels used credit separately and retains estimate when open bill is ambig
  expect(screen.getByText('Estimativa · aguardando fatura')).toBeInTheDocument();
  expect(screen.queryByText('Fatura em aberto · pode mudar')).not.toBeInTheDocument();
 });
+
+test('pending purchases are accessible separately from the payable estimate',()=>{
+ const pending:BankBills={...bank,latest:{...bank.latest!,accounts:[{...bank.latest!.accounts[0],bills:[],pendingCoverage:{from:'2026-11',to:'2027-01',complete:true},pendingCardTransactions:[{id:'fixture',accountId:'a',account:'Banco A',kind:'CREDIT',date:'2027-01-12',description:'Compra fictícia',amountCents:-12345,billPayment:false,status:'PENDING',installment:{current:2,total:4}}]}]}};
+ render(<Parceladas parcs={[first]} mes="2027-01" addParc={jest.fn()} removeParc={jest.fn()} updateParc={jest.fn()} toggleParcPago={jest.fn()} bank={pending} linkParcCard={jest.fn()}/>);
+ expect(screen.getByText('1 lançamento(s) em processamento')).toBeInTheDocument();
+ expect(screen.getByText('Estimativa · aguardando fatura')).toBeInTheDocument();
+ expect(screen.getByText('Compra fictícia')).toBeInTheDocument();
+ expect(screen.getByText(/Parcela 2\/4/)).toBeInTheDocument();
+});

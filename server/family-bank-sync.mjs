@@ -6,7 +6,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const familyLabel=label=>'Familiar · '+label.replace(/^MeuPluggy · /,'C6 Bank · ');
 export function labelFamilyRows(rows){
   return rows.map(row=>({...row,
-    accounts:row.accounts.map(a=>({...a,id:'family:'+a.id,label:familyLabel(a.label)})),
+    accounts:row.accounts.map(a=>({...a,id:'family:'+a.id,label:familyLabel(a.label),...(a.pendingCardTransactions?{pendingCardTransactions:a.pendingCardTransactions.map(t=>({...t,accountId:'family:'+t.accountId,account:familyLabel(t.account)}))}:{})})),
     transactions:row.transactions.map(t=>({...t,accountId:'family:'+t.accountId,account:familyLabel(t.account)}))
   }));
 }
